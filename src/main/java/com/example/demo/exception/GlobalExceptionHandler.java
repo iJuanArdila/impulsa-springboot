@@ -40,4 +40,16 @@ public class GlobalExceptionHandler {
     public Map<String, String> handleIntegrity(DataIntegrityViolationException ex) {
         return Map.of("error", "La operación viola una restricción de integridad (¿el recurso tiene dependientes?)");
     }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public Map<String, String> handleInvalidCredentials(InvalidCredentialsException ex) {
+        return Map.of("error", ex.getMessage());
+    }
+
+    @ExceptionHandler(UserNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public Map<String, String> handleUserNotFound(UserNotFoundException ex) {
+        return Map.of("error", ex.getMessage());
+    }
 }

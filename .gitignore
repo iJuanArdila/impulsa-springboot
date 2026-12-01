@@ -31,3 +31,12 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Credenciales ###
+.env
+
+
+## SUSTENTACIONES ##
+SPRINGBOOT-ENCRIPTACION.pdf
+explicacion_proyecto.txt
+sustentacion_mariadb.txt
