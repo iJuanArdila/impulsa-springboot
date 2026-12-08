@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Impulsa</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- Pantalla de acceso: registro y login -->
+<main id="vista-acceso" class="acceso">
+    <h1>Impulsa</h1>
+    <p class="subtitulo">Planea las publicaciones de tu negocio y mide sus resultados.</p>
+
+    <div class="pestanas">
+        <button class="pestana activa" data-acceso="login">Iniciar sesión</button>
+        <button class="pestana" data-acceso="registro">Registrarse</button>
+    </div>
+
+    <form id="form-login" class="tarjeta">
+        <label>Email <input name="email" type="email" required></label>
+        <label>Contraseña <input name="password" type="password" required></label>
+        <button type="submit">Entrar</button>
+    </form>
+
+    <form id="form-registro" class="tarjeta oculto">
+        <label>Nombre <input name="nombre" required></label>
+        <label>Email <input name="email" type="email" required></label>
+        <label>Contraseña <input name="password" type="password" minlength="6" required></label>
+        <button type="submit">Crear cuenta</button>
+    </form>
+
+    <p id="mensaje-acceso" class="mensaje"></p>
+</main>
+
+<!-- Panel principal: CRUD de cada recurso -->
+<div id="vista-panel" class="oculto">
+    <header class="barra">
+        <strong>Impulsa</strong>
+        <nav id="menu"></nav>
+        <span class="usuario">
+            <span id="nombre-usuario"></span>
+            <a href="/swagger-ui.html" target="_blank">Swagger</a>
+            <button id="salir" class="secundario">Salir</button>
+        </span>
+    </header>
+
+    <main class="panel">
+        <section class="tarjeta">
+            <h2 id="titulo-form"></h2>
+            <form id="form-recurso"></form>
+            <p id="mensaje-recurso" class="mensaje"></p>
+        </section>
+
+        <section class="tarjeta">
+            <h2 id="titulo-tabla"></h2>
+            <div class="tabla-contenedor">
+                <table id="tabla"></table>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
