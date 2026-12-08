@@ -55,6 +55,21 @@ class ApiHttpTest {
     }
 
     @Test
+    void permiteElFrontendAbiertoDesdeOtroPuertoLocal() throws Exception {
+        // Preflight que hace el navegador cuando el index.html se abre desde IntelliJ (:63342)
+        HttpResponse<String> preflight = http.send(HttpRequest.newBuilder(uri("/api/v1/usuarios"))
+                .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+                .header("Origin", "http://localhost:63342")
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "content-type")
+                .build(), HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(200, preflight.statusCode());
+        assertEquals("http://localhost:63342",
+                preflight.headers().firstValue("Access-Control-Allow-Origin").orElse(null));
+    }
+
+    @Test
     void registroLoginYCrudPorHttp() throws Exception {
         assertEquals(201, post("/api/v1/usuarios", "{\"nombre\":\"Juan\",\"email\":\"juan@http.com\",\"password\":\"secreto123\"}").statusCode());
         assertEquals(409, post("/api/v1/usuarios", "{\"nombre\":\"Juan\",\"email\":\"juan@http.com\",\"password\":\"secreto123\"}").statusCode());

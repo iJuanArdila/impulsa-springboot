@@ -296,7 +296,9 @@ Cada petición guarda en variables los ids que usan las siguientes, así que la 
 
 ## 9. Frontend
 
-HTML, CSS y JavaScript sin frameworks en `src/main/resources/static/`, servidos por el mismo Spring Boot (por eso no hace falta configurar CORS). Se abre en http://localhost:8080.
+HTML, CSS y JavaScript sin frameworks en `src/main/resources/static/`, servidos por el mismo Spring Boot. Se abre en http://localhost:8080.
+
+Si el `index.html` se abre desde otro servidor local (el navegador integrado de IntelliJ en `:63342`, Live Server en `:5500`…), el frontend apunta igual al backend en `localhost:8080`; `CorsConfig` permite esas peticiones desde cualquier puerto de `localhost`. El backend tiene que estar corriendo.
 
 - Pantallas de registro y login que consumen `/api/v1/usuarios`.
 - CRUD de negocios, productos, publicaciones y métricas, con listas desplegables para elegir el negocio o la publicación relacionada.

@@ -1,5 +1,8 @@
-// Frontend básico de Impulsa: consume la API REST con fetch (mismo servidor, sin CORS)
-const API = "/api/v1";
+// Frontend básico de Impulsa: consume la API REST con fetch.
+// Si la página la sirve Spring Boot (localhost:8080) se usan rutas relativas; si se abre desde
+// otro servidor (IntelliJ en :63342, Live Server en :5500…) se apunta al backend en :8080 (CORS).
+const BACKEND = location.port === "8080" ? "" : "http://localhost:8080";
+const API = BACKEND + "/api/v1";
 
 // Definición de cada recurso: ruta de la API, campos del formulario y columnas de la tabla.
 // Los campos con "ref" se llenan con una lista desplegable traída de otro recurso (llave foránea).
@@ -67,6 +70,8 @@ let cacheRefs = {}; // listas de negocios/publicaciones para mostrar nombres en 
 
 const $ = sel => document.querySelector(sel);
 
+$("#enlace-swagger").href = BACKEND + "/swagger-ui.html";
+
 function el(tag, props = {}, ...hijos) {
     const nodo = document.createElement(tag);
     Object.assign(nodo, props);
@@ -76,16 +81,21 @@ function el(tag, props = {}, ...hijos) {
 
 // Llama a la API y convierte las respuestas de error del GlobalExceptionHandler en un mensaje legible
 async function api(ruta, opciones = {}) {
-    const resp = await fetch(API + ruta, {
-        headers: { "Content-Type": "application/json" },
-        ...opciones,
-    });
+    let resp;
+    try {
+        resp = await fetch(API + ruta, {
+            headers: { "Content-Type": "application/json" },
+            ...opciones,
+        });
+    } catch {
+        throw new Error("No se pudo conectar con el backend. ¿Está corriendo Spring Boot en localhost:8080?");
+    }
     if (resp.status === 204) return null;
     const cuerpo = await resp.json().catch(() => null);
     if (!resp.ok) {
         const texto = cuerpo
             ? (cuerpo.error || Object.values(cuerpo).join("\n"))
-            : (resp.status === 404 ? "No encontrado" : `Error ${resp.status}`);
+            : (resp.status === 404 ? `No se encontró ${API + ruta}` : `Error ${resp.status}`);
         throw new Error(texto);
     }
     return cuerpo;
