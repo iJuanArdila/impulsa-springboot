@@ -40,3 +40,5 @@ build/
 SPRINGBOOT-ENCRIPTACION.pdf
 explicacion_proyecto.txt
 sustentacion_mariadb.txt
+## Material de clase ##
+*.pdf
