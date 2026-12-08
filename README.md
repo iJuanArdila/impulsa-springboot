@@ -1,53 +1,41 @@
 # Impulsa
 
-API REST en Spring Boot para que pequeños negocios planeen sus publicaciones en redes sociales y registren sus métricas de rendimiento. Incluye registro y login con contraseña hasheada, documentación con Swagger, una colección de Postman y un frontend básico.
+API REST en Spring Boot para que pequeños negocios planeen sus publicaciones en redes sociales y registren las métricas de cada una. Incluye registro y login con contraseña hasheada, documentación con Swagger, una colección de Postman y un frontend básico.
 
 **Autores:** Juan Ardila y Brayan Castañeda
 
-## Tecnologías
+## Contenido
 
-- Java 17, Spring Boot 4.1, Maven
-- Spring Data JPA (Hibernate) + MySQL/MariaDB (driver de MariaDB)
-- Bean Validation (jakarta), Lombok
-- springdoc-openapi 3 (Swagger UI)
-- spring-security-crypto (BCrypt)
-- H2 en memoria solo para los tests
+1. [Tecnologías](#1-tecnologías)
+2. [Cómo ejecutarlo](#2-cómo-ejecutarlo)
+3. [Arquitectura en capas](#3-arquitectura-en-capas)
+4. [Base de datos](#4-base-de-datos)
+5. [Componentes por capa](#5-componentes-por-capa)
+6. [Registro, login y contraseñas](#6-registro-login-y-contraseñas)
+7. [Swagger](#7-swagger)
+8. [Postman](#8-postman)
+9. [Frontend](#9-frontend)
+10. [Decisiones de diseño y preguntas frecuentes](#10-decisiones-de-diseño-y-preguntas-frecuentes)
 
-## Arquitectura en capas
+---
 
-```
-Cliente (frontend / Postman / Swagger)
-        │  JSON + HTTP
-        ▼
-controller   → recibe la petición, valida con @Valid, responde con el código HTTP
-        │  DTO (records)
-        ▼
-service      → lógica de negocio, convierte DTO ↔ entidad, hashea contraseñas
-        │  entidad
-        ▼
-repository   → JpaRepository (patrón Repository), Spring genera el SQL
-        │
-        ▼
-Base de datos (negocio, producto, publicacion, metrica, usuario)
-```
+## 1. Tecnologías
 
-| Paquete | Contenido |
+| Tecnología | Para qué se usa |
 |---|---|
-| `entity` | Tablas mapeadas con JPA (`@Entity`, `@ManyToOne`) |
-| `repository` | Interfaces `JpaRepository` |
-| `service` | Lógica de negocio y mapeo DTO ↔ entidad |
-| `controller` | Endpoints REST documentados con Swagger |
-| `dto` | Records de entrada (con validaciones) y de salida |
-| `exception` | Excepciones propias + `GlobalExceptionHandler` |
-| `config` | `PasswordEncoder` (SHA-256 + BCrypt) y datos de OpenAPI |
-| `jdbc` | Ejercicio del patrón Repository con JDBC puro (guía de clase) |
+| Java 17 + Spring Boot 4.1 + Maven | Base del backend |
+| Spring Data JPA (Hibernate) | Mapeo de entidades a tablas y repositorios sin SQL |
+| MySQL 8 / MariaDB + driver `org.mariadb.jdbc.Driver` | Base de datos real |
+| Bean Validation (jakarta) | Validación de los DTOs de entrada (`@NotBlank`, `@Email`…) |
+| Lombok | Getters, setters y constructores generados |
+| springdoc-openapi 3 | Swagger UI y especificación OpenAPI |
+| spring-security-crypto | `PasswordEncoder` con BCrypt |
+| H2 (solo tests) | Base de datos en memoria para que los tests no dependan de MySQL |
 
-Relaciones: `Negocio 1──< Producto`, `Negocio 1──< Publicacion 1──< Metrica`.
+## 2. Cómo ejecutarlo
 
-## Cómo ejecutarlo
-
-1. Encender MySQL/MariaDB y ejecutar `src/main/resources/schema.sql` (crea la BD `impulsa` y sus tablas).
-2. Copiar `.env.example` como `.env` y poner las credenciales de la base de datos.
+1. Encender MySQL/MariaDB y ejecutar **una sola vez** `src/main/resources/schema.sql` (crea la base de datos `impulsa` y sus tablas).
+2. Copiar `.env.example` como `.env` en la raíz del proyecto y poner las credenciales. El `.env` no se sube a git.
 3. Ejecutar:
 
    ```bash
@@ -59,38 +47,274 @@ Relaciones: `Negocio 1──< Producto`, `Negocio 1──< Publicacion 1──< 
    - Swagger UI: http://localhost:8080/swagger-ui.html
    - OpenAPI (JSON): http://localhost:8080/v3/api-docs
 
-Tests (usan H2, no necesitan la base de datos real): `./mvnw test`
+Tests: `./mvnw test` (usan H2 en memoria y levantan el servidor real en un puerto libre).
 
-## Endpoints
+## 3. Arquitectura en capas
 
-Base: `/api/v1`
+Cada capa tiene una sola responsabilidad y solo habla con la capa de al lado:
 
-| Recurso | Rutas |
+```
+Cliente (frontend / Postman / Swagger)
+        │  JSON + HTTP
+        ▼
+CONTROLLER   → recibe la petición, valida el JSON (@Valid) y responde con el código HTTP
+        │  DTO
+        ▼
+SERVICE      → lógica de negocio; convierte DTO ↔ entidad; hashea contraseñas
+        │  entidad
+        ▼
+REPOSITORY   → habla con la base de datos (patrón Repository con JpaRepository)
+        │  SQL (lo genera Hibernate)
+        ▼
+BASE DE DATOS (negocio, producto, publicacion, metrica, usuario)
+```
+
+| Paquete | Contenido |
 |---|---|
-| Usuarios | `POST /usuarios` (registro), `POST /usuarios/login`, `GET /usuarios`, `GET /usuarios/{id}` |
-| Negocios | `GET`, `GET /{id}`, `POST`, `PUT /{id}`, `DELETE /{id}` en `/negocios` |
-| Productos | igual en `/productos` (requiere `negocioId`) |
-| Publicaciones | igual en `/publicaciones` (requiere `negocioId`; estado `BORRADOR`, `PROGRAMADA` o `PUBLICADA`) |
-| Métricas | igual en `/metricas` (requiere `publicacionId`) |
+| `entity` | Clases que representan tablas (`@Entity`) |
+| `repository` | Interfaces que extienden `JpaRepository` |
+| `service` | Lógica de negocio y mapeo entre DTO y entidad |
+| `controller` | Endpoints REST documentados con Swagger |
+| `dto` | Records de entrada (con validaciones) y de salida |
+| `exception` | Excepciones propias y `GlobalExceptionHandler` |
+| `config` | `PasswordEncoder` (SHA-256 + BCrypt) e información de OpenAPI |
+| `jdbc` | Ejercicio de la guía del patrón Repository con JDBC puro (`DatabaseConfig`, `UserRepository`, `UserService`, `UserValidator`) |
 
-Códigos de respuesta: `200` OK, `201` creado, `204` eliminado, `400` datos inválidos, `401` contraseña incorrecta, `404` no existe, `409` email repetido o registro con dependientes.
+### Ejemplo del recorrido de una petición
 
-## Contraseñas
+`POST /api/v1/productos` con `{ "nombre": "Latte", "descripcion": "Con leche", "negocioId": 1 }`:
 
-Las contraseñas nunca se guardan en texto plano:
+1. `ProductoController` recibe el JSON y lo convierte en un `ProductoRequestDTO`. Gracias a `@Valid` se revisan las reglas (`@NotBlank`, `@NotNull`); si algo falla, el `GlobalExceptionHandler` responde **400** y nunca se llega al service.
+2. El controller llama a `ProductoService.crear(dto)`.
+3. El service busca el negocio con id 1 en `NegocioRepository`. Si no existe, lanza `ResourceNotFoundException` y la API responde **404**. Si existe, crea la entidad `Producto`, le copia los datos del DTO y le asigna el negocio.
+4. `ProductoRepository.save(producto)` hace el `INSERT`.
+5. El service convierte la entidad guardada en un `ProductoResponseDTO`.
+6. El controller la devuelve con **201 Created**.
+
+### Por qué separar en capas
+
+- Cada clase hace una sola cosa (principio de responsabilidad única): el controller no sabe de SQL y el repository no sabe de HTTP.
+- Se puede cambiar una capa (por ejemplo, de H2 a MySQL) sin tocar las demás.
+- Es más fácil de probar, de leer y de repartir entre el equipo.
+
+## 4. Base de datos
+
+El esquema se crea a mano con `schema.sql`; Hibernate no modifica las tablas (`spring.jpa.hibernate.ddl-auto=none`).
 
 ```
-contraseña → SHA-256 → Base64 (44 caracteres) → BCrypt (sal + costo 10) → hash de 60 caracteres en la BD
+negocio 1 ──< producto
+negocio 1 ──< publicacion 1 ──< metrica
+usuario (independiente)
 ```
 
-- **BCrypt** es lento a propósito y trae la sal incluida en el propio hash (`$2a$10$` + 22 caracteres de sal + 31 caracteres de hash).
-- **El pre-hash SHA-256** evita el límite de 72 bytes de BCrypt: sin él, dos contraseñas largas que solo se diferencian después del byte 72 darían el mismo hash.
-- **En el login** no se "desencripta" nada: se vuelve a hashear la contraseña recibida y se compara con `passwordEncoder.matches()`.
+- **Llaves foráneas con nombre** (`fk_producto_negocio`, `fk_publicacion_negocio`, `fk_metrica_publicacion`): no puede existir un producto sin negocio, ni borrarse un negocio que todavía tenga productos o publicaciones (la API responde **409**).
+- **`CHECK (... >= 0)`** en las métricas: la base de datos rechaza valores negativos aunque alguien se salte la API.
+- **`ENUM('BORRADOR','PROGRAMADA','PUBLICADA')`** en el estado de la publicación.
+- **`email UNIQUE`** en usuario.
+- **Columnas en snake_case** (`datos_contacto`, `negocio_id`): es la convención con la que Hibernate convierte los atributos camelCase (`datosContacto`), así que no hace falta `@Column(name = ...)`.
 
-## Postman
+### Configuración (`application.properties`)
 
-Importar `postman/Impulsa.postman_collection.json`. La colección tiene 35 peticiones en orden (usuarios → negocios → productos → publicaciones → métricas → eliminación) y se puede correr completa con el *Collection Runner*: cada petición guarda en variables los ids que usan las siguientes. Incluye los casos de error (400, 401, 404 y 409).
+```properties
+spring.config.import=optional:file:.env[.properties]
+spring.datasource.url=${DB_URL:jdbc:mariadb://localhost:3306/impulsa}
+spring.datasource.driver-class-name=org.mariadb.jdbc.Driver
+spring.datasource.username=${DB_USER:root}
+spring.datasource.password=${DB_PASSWORD}
+spring.jpa.hibernate.ddl-auto=none
+spring.jpa.show-sql=true
+spring.jpa.database-platform=org.hibernate.dialect.MySQLDialect
+```
 
-## Frontend
+- Las credenciales salen del `.env`, que no se sube a git.
+- El servidor usado es **MySQL 8**, pero se conecta con el **driver de MariaDB** que pide la guía. Es compatible porque MariaDB y MySQL comparten el protocolo. El dialecto se fija a mano (`MySQLDialect`) para que Hibernate no lo adivine mal.
 
-HTML, CSS y JavaScript puro en `src/main/resources/static/`, servidos por el mismo Spring Boot (por eso no hace falta CORS). Tiene pantallas de registro y login, y CRUD de negocios, productos, publicaciones y métricas con listas desplegables para las llaves foráneas.
+## 5. Componentes por capa
+
+### 5.1 Entidades (`entity`)
+
+Una entidad es una clase Java que representa una tabla: cada objeto es una fila y cada atributo es una columna.
+
+| Anotación | Significado |
+|---|---|
+| `@Entity` / `@Table(name = "producto")` | La clase es una tabla y este es su nombre |
+| `@Id` + `@GeneratedValue(strategy = IDENTITY)` | Llave primaria autoincremental |
+| `@Column(nullable = false)` | Columna obligatoria (`NOT NULL`) |
+| `@Enumerated(EnumType.STRING)` | Guarda el enum como texto (`"BORRADOR"`), no como número; es legible y no se rompe si se reordena el enum |
+| `@ManyToOne(fetch = LAZY, optional = false)` + `@JoinColumn(name = "negocio_id")` | Muchos productos pertenecen a un negocio; crea la llave foránea `negocio_id` |
+
+`FetchType.LAZY` hace que el negocio solo se cargue de la base de datos cuando realmente se usa. Lombok (`@Getter`, `@Setter`, `@NoArgsConstructor`) genera el código repetitivo; JPA exige el constructor vacío.
+
+`Metrica` tiene `@ManyToOne` hacia `Publicacion`: una publicación puede tener varias mediciones en el tiempo.
+
+### 5.2 Repositorios (`repository`) – patrón Repository
+
+Son interfaces, no clases:
+
+```java
+public interface ProductoRepository extends JpaRepository<Producto, Long> { }
+```
+
+Spring Data genera la implementación al arrancar la aplicación. Métodos incluidos:
+
+| Método | SQL equivalente |
+|---|---|
+| `findAll()` | `SELECT * FROM producto` |
+| `findById(id)` | `SELECT ... WHERE id = ?` (devuelve `Optional`) |
+| `save(entidad)` | `INSERT` si es nueva, `UPDATE` si ya existe |
+| `deleteById(id)` | `DELETE ... WHERE id = ?` |
+| `existsById(id)` | `true` / `false` |
+
+También se pueden declarar consultas por nombre (*query methods*), como `Optional<Usuario> findByEmail(String email)` en `UsuarioRepository`.
+
+El paquete `jdbc` contiene la versión "a mano" del mismo patrón, con `DriverManager`, `Connection` y SQL escrito, tal como en la guía de clase. Sirve para comparar: `JpaRepository` reemplaza todo ese código.
+
+### 5.3 Servicios (`service`)
+
+`@Service` marca dónde vive la lógica de negocio. Cada service:
+
+1. Orquesta el CRUD: `listar`, `buscarPorId`, `crear`, `actualizar`, `eliminar`.
+2. Verifica las relaciones: al crear un producto busca el negocio y lanza `ResourceNotFoundException` si no existe.
+3. Convierte entre DTO y entidad con dos métodos privados, `aplicar(entidad, dto)` y `toResponse(entidad)`, que se reutilizan en `crear` y `actualizar`.
+
+| Concepto | Para qué |
+|---|---|
+| `@RequiredArgsConstructor` | Inyección de dependencias por constructor: Spring entrega el repository ya creado, sin `new`. Las dependencias quedan `final`, son obligatorias y es fácil probarlas |
+| `@Transactional` | O se guardan todos los cambios o ninguno (rollback si ocurre una excepción). `readOnly = true` en las consultas |
+| `Optional` / `boolean` | Si `buscarPorId` o `actualizar` devuelven `Optional` vacío, la API responde 404; si `eliminar` devuelve `false`, también. El service no conoce HTTP: el controller decide el código de estado |
+
+### 5.4 Controladores (`controller`)
+
+`@RestController` + `@RequestMapping("/api/v1/...")`. El `v1` es la versión de la API: permite crear una `v2` sin romper a quienes usan la `v1`.
+
+| Método | Ruta | Acción | Éxito | Errores |
+|---|---|---|---|---|
+| GET | `/api/v1/{recurso}` | Listar | 200 | |
+| GET | `/api/v1/{recurso}/{id}` | Consultar uno | 200 | 404 |
+| POST | `/api/v1/{recurso}` | Crear | 201 | 400, 404 (relación inexistente) |
+| PUT | `/api/v1/{recurso}/{id}` | Actualizar | 200 | 400, 404 |
+| DELETE | `/api/v1/{recurso}/{id}` | Eliminar | 204 | 404, 409 (tiene dependientes) |
+
+Los recursos son `negocios`, `productos`, `publicaciones` y `metricas`. Usuarios tiene sus propias rutas (ver [sección 6](#6-registro-login-y-contraseñas)).
+
+`@PathVariable` toma el `{id}` de la URL, `@RequestBody` convierte el JSON en un DTO y `@Valid` activa las validaciones. `ResponseEntity<T>` permite elegir el código de estado. El controller es "delgado": solo traduce HTTP a llamadas al service.
+
+### 5.5 DTOs (`dto`) – records de Java 17
+
+Un record es una clase inmutable y compacta:
+
+```java
+public record ProductoResponseDTO(Long id, String nombre, String descripcion, Long negocioId) { }
+```
+
+Reemplaza los atributos, el constructor, los getters, `equals`, `hashCode` y `toString`. Los valores se leen con `dto.nombre()`.
+
+Hay dos DTOs por entidad:
+
+- **RequestDTO:** lo que envía el cliente, sin `id`. Lleva las validaciones (`@NotBlank`, `@NotNull`, `@PositiveOrZero`, `@Email`, `@Size`), cada una con su mensaje.
+- **ResponseDTO:** lo que devuelve la API. `UsuarioResponseDTO` **no incluye la contraseña**.
+
+Por qué usar DTOs en vez de devolver las entidades:
+
+1. Evitan la recursividad infinita al convertir a JSON (negocio → productos → negocio…): se devuelve solo `negocioId`.
+2. Seguridad: solo se expone lo que se decide, como la contraseña en el caso de los usuarios.
+3. Desacoplan la API de las tablas.
+4. Las validaciones de entrada no ensucian la entidad.
+5. Evitan errores al convertir a JSON relaciones `LAZY` que todavía no se han cargado.
+
+### 5.6 Manejo de errores (`exception`)
+
+`@RestControllerAdvice` crea un interceptor global que atrapa las excepciones de cualquier controlador y las convierte en un JSON limpio:
+
+| Excepción | Estado | Cuándo ocurre |
+|---|---|---|
+| `MethodArgumentNotValidException` | 400 | Falla `@Valid` en un DTO |
+| `HttpMessageNotReadableException` | 400 | JSON mal formado, estado fuera del enum o fecha incorrecta |
+| `ResourceNotFoundException` | 404 | `negocioId` / `publicacionId` no existe |
+| `UserNotFoundException` | 404 | Login con un email que no está registrado |
+| `InvalidCredentialsException` | 401 | Login con contraseña incorrecta |
+| `EmailAlreadyExistsException` | 409 | Registro con un email ya usado |
+| `DataIntegrityViolationException` | 409 | Borrar algo que tiene dependientes |
+
+Ejemplo: si se crea un producto sin nombre y sin negocio, la respuesta es
+
+```json
+{ "nombre": "El nombre es obligatorio", "negocioId": "El negocioId es obligatorio" }
+```
+
+## 6. Registro, login y contraseñas
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/api/v1/usuarios` | Registrar (201; 400 si los datos son inválidos; 409 si el email ya existe) |
+| POST | `/api/v1/usuarios/login` | Iniciar sesión (200; 401 si la contraseña es incorrecta; 404 si el usuario no existe) |
+| GET | `/api/v1/usuarios` | Listar usuarios (sin contraseña) |
+| GET | `/api/v1/usuarios/{id}` | Consultar un usuario |
+
+### Cómo se guarda la contraseña
+
+```
+contraseña → SHA-256 → Base64 (44 caracteres) → BCrypt (sal + costo) → hash de 60 caracteres en la BD
+```
+
+Lo implementa `config/Sha256BCryptPasswordEncoder`, registrado como el `PasswordEncoder` de la aplicación en `PasswordConfig`.
+
+- **Hashing, no cifrado.** El cifrado es reversible si se tiene la clave; el hash no se puede revertir. En el login no se "desencripta" nada: se vuelve a hashear lo que escribió el usuario y se compara con `passwordEncoder.matches()`.
+- **Por qué BCrypt y no SHA-256 solo.** SHA-256 es ultrarrápido (una GPU prueba miles de millones por segundo). BCrypt es lento a propósito, trae la sal incluida y su factor de costo se puede subir a medida que mejora el hardware.
+- **Partes de un hash BCrypt:** `$2a$` (versión) + `10$` (costo: 2¹⁰ iteraciones) + 22 caracteres de sal + 31 caracteres de hash. La sal hace que dos usuarios con la misma contraseña tengan hashes distintos, lo que inutiliza las *rainbow tables*.
+- **Por qué el pre-hash SHA-256.** BCrypt solo procesa los primeros 72 bytes y descarta el resto en silencio. Sin el pre-hash, dos contraseñas largas que solo difieren después del byte 72 darían el mismo hash. SHA-256 las reduce siempre a 32 bytes; la protección contra fuerza bruta la sigue dando BCrypt. Lo comprueba un test de `UsuarioServiceTest`.
+
+## 7. Swagger
+
+Con la aplicación corriendo: http://localhost:8080/swagger-ui.html
+
+Swagger implementa la especificación **OpenAPI 3**: genera la documentación a partir del código y permite probar cada endpoint desde el navegador. La librería es `springdoc-openapi-starter-webmvc-ui` en su **versión 3.x**, porque la 2.x no es compatible con Spring Boot 4.
+
+| Anotación | Uso en el proyecto |
+|---|---|
+| `@Tag` | Agrupa los endpoints de cada controlador (Negocios, Productos, Publicaciones, Métricas, Usuarios) |
+| `@Operation` | Resumen y descripción de cada endpoint |
+| `@ApiResponses` / `@ApiResponse` | Códigos posibles de cada endpoint (200, 201, 204, 400, 401, 404, 409) |
+| `@Parameter` | Descripción de los `{id}` de la URL |
+
+`OpenApiConfig` define el título, la versión y la descripción que aparecen en la parte superior de Swagger UI.
+
+## 8. Postman
+
+Importar `postman/Impulsa.postman_collection.json`. La variable `baseUrl` ya viene configurada como `http://localhost:8080`.
+
+Tiene 35 peticiones en el orden recomendado:
+
+1. **Usuarios:** registro, email repetido (409), datos inválidos (400), login correcto, contraseña incorrecta (401), usuario inexistente (404), listar y consultar.
+2. **Negocios:** CRUD y errores.
+3. **Productos:** usan el `negocioId` creado.
+4. **Publicaciones:** estado `BORRADOR`, `PROGRAMADA` o `PUBLICADA`.
+5. **Métricas:** usan el `publicacionId` creado.
+6. **Eliminar:** primero muestra el 409 al borrar un negocio con dependientes, luego borra en orden métrica → publicación → producto → negocio.
+
+Cada petición guarda en variables los ids que usan las siguientes, así que la colección se puede correr completa con el *Collection Runner*.
+
+## 9. Frontend
+
+HTML, CSS y JavaScript sin frameworks en `src/main/resources/static/`, servidos por el mismo Spring Boot (por eso no hace falta configurar CORS). Se abre en http://localhost:8080.
+
+- Pantallas de registro y login que consumen `/api/v1/usuarios`.
+- CRUD de negocios, productos, publicaciones y métricas, con listas desplegables para elegir el negocio o la publicación relacionada.
+- Lista de usuarios registrados (sin contraseñas).
+- Muestra los mensajes de error que devuelve el `GlobalExceptionHandler`.
+
+La API no emite tokens: el frontend solo recuerda qué usuario inició sesión (`sessionStorage`) y los endpoints de la API no están protegidos. Proteger las rutas con Spring Security y JWT es la siguiente mejora natural.
+
+## 10. Decisiones de diseño y preguntas frecuentes
+
+- **¿Por qué inyección por constructor?** Las dependencias son obligatorias e inmutables (`final`) y es fácil probarlas.
+- **¿Qué hace `JpaRepository`?** Entrega un CRUD completo sin escribir SQL; Spring genera la implementación.
+- **¿Por qué `LAZY`?** Solo carga el negocio cuando se necesita, lo que mejora el rendimiento.
+- **¿Por qué `@Transactional`?** Si algo falla a la mitad, se revierte todo.
+- **¿Por qué `Metrica` es `@ManyToOne` y no `@OneToOne`?** Una publicación puede tener varias mediciones a lo largo del tiempo.
+- **¿Por qué la guía de MariaDB se adaptó en vez de copiarse?** La guía crea las tablas `usuarios/productos/compras` con SQL nativo en los controladores. Impulsa ya tenía su propio dominio y una arquitectura en capas, así que se aplicaron los mismos conceptos (driver, `application.properties`, llaves foráneas, `CHECK`, `ENUM`) a sus tablas.
+- **¿Qué papel juega cada tipo de criptografía en una app?**
+  - **Cifrado simétrico (AES):** usa la misma clave para cifrar y descifrar. Sirve para proteger datos guardados, como documentos o copias de seguridad.
+  - **Cifrado asimétrico (RSA, ECC):** usa una clave pública y una privada. Se usa en HTTPS/TLS para intercambiar claves de forma segura y en las firmas digitales.
+  - **Hashing:** BCrypt (o Argon2) para contraseñas; SHA-256 para verificar integridad. MD5 y SHA-1 se consideran inseguros.
+- **¿Para qué es H2?** Solo para los tests: es una base de datos en memoria que se crea y se borra en cada ejecución, así los tests no dependen de MySQL.
