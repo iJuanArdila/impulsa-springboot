@@ -41,6 +41,12 @@ public class GlobalExceptionHandler {
         return Map.of("error", "La operación viola una restricción de integridad (¿el recurso tiene dependientes?)");
     }
 
+    @ExceptionHandler(EmailAlreadyExistsException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public Map<String, String> handleEmailAlreadyExists(EmailAlreadyExistsException ex) {
+        return Map.of("error", ex.getMessage());
+    }
+
     @ExceptionHandler(InvalidCredentialsException.class)
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
     public Map<String, String> handleInvalidCredentials(InvalidCredentialsException ex) {

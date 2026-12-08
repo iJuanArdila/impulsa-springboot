@@ -2,6 +2,7 @@ package com.example.demo.service;
 
 import com.example.demo.dto.LoginRequestDTO;
 import com.example.demo.dto.UsuarioRequestDTO;
+import com.example.demo.exception.EmailAlreadyExistsException;
 import com.example.demo.exception.InvalidCredentialsException;
 import com.example.demo.exception.UserNotFoundException;
 import com.example.demo.repository.UsuarioRepository;
@@ -34,5 +35,25 @@ class UsuarioServiceTest {
                 () -> usuarioService.login(new LoginRequestDTO("ana@test.com", "otra")));
         assertThrows(UserNotFoundException.class,
                 () -> usuarioService.login(new LoginRequestDTO("nadie@test.com", "x")));
+    }
+
+    @Test
+    void contrasenasLargasQueSoloDifierenDespuesDelByte72NoSonIguales() {
+        // BCrypt solo, ignoraría todo lo que pase de 72 bytes y estas dos darían el mismo hash
+        String base = "a".repeat(80);
+        usuarioService.crear(new UsuarioRequestDTO("Luis", "luis@test.com", base + "ABC"));
+
+        assertEquals("luis@test.com",
+                usuarioService.login(new LoginRequestDTO("luis@test.com", base + "ABC")).email());
+        assertThrows(InvalidCredentialsException.class,
+                () -> usuarioService.login(new LoginRequestDTO("luis@test.com", base + "XYZ")));
+    }
+
+    @Test
+    void noPermiteRegistrarDosVecesElMismoEmail() {
+        usuarioService.crear(new UsuarioRequestDTO("Eva", "eva@test.com", "secreto123"));
+
+        assertThrows(EmailAlreadyExistsException.class,
+                () -> usuarioService.crear(new UsuarioRequestDTO("Otra Eva", "eva@test.com", "otra123")));
     }
 }
