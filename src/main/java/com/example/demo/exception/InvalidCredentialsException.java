@@ -3,6 +3,6 @@ package com.example.demo.exception;
 public class InvalidCredentialsException extends RuntimeException {
 
     public InvalidCredentialsException() {
-        super("Invalid credentials");
+        super("Contraseña incorrecta");
     }
 }

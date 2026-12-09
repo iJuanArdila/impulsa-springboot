@@ -115,6 +115,10 @@ class ApiHttpTest {
         assertEquals(201, negocio.statusCode());
         assertEquals(400, post("/api/v1/productos", "{\"descripcion\":\"sin nombre\"}", juan).statusCode());
         assertEquals(404, post("/api/v1/productos", "{\"nombre\":\"Latte\",\"negocioId\":99999}", juan).statusCode());
+        // Un texto más largo que la columna responde 400 con el campo, no un 409 de la base de datos
+        HttpResponse<String> largo = post("/api/v1/negocios", "{\"nombre\":\"" + "x".repeat(300) + "\",\"categoria\":\"Comida\"}", juan);
+        assertEquals(400, largo.statusCode());
+        assertTrue(largo.body().contains("nombre"));
     }
 
     @Test

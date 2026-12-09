@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -35,24 +36,29 @@ public class UsuarioService {
 
     @Transactional
     public UsuarioResponseDTO crear(UsuarioRequestDTO dto) {
-        if (usuarioRepository.findByEmail(dto.email()).isPresent()) {
+        String email = normalizar(dto.email());
+        if (usuarioRepository.findByEmail(email).isPresent()) {
             throw new EmailAlreadyExistsException();
         }
         Usuario usuario = new Usuario();
         usuario.setNombre(dto.nombre());
-        usuario.setEmail(dto.email());
+        usuario.setEmail(email);
         usuario.setPassword(passwordEncoder.encode(dto.password()));
         return toResponse(usuarioRepository.save(usuario));
     }
 
     @Transactional(readOnly = true)
     public UsuarioResponseDTO login(LoginRequestDTO dto) {
-        Usuario usuario = usuarioRepository.findByEmail(dto.email())
+        Usuario usuario = usuarioRepository.findByEmail(normalizar(dto.email()))
                 .orElseThrow(() -> new UserNotFoundException());
         if (!passwordEncoder.matches(dto.password(), usuario.getPassword())) {
             throw new InvalidCredentialsException();
         }
         return toResponse(usuario);
+    }
+
+    private static String normalizar(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
     }
 
     private UsuarioResponseDTO toResponse(Usuario u) {

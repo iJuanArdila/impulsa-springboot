@@ -155,6 +155,7 @@ function iniciarSesion(usuario) {
 function cerrarSesion() {
     try { sessionStorage.removeItem("usuario"); } catch { /* sin almacenamiento */ }
     cacheRefs = {}; // que el siguiente usuario no vea las listas del anterior
+    mostrar("#mensaje-acceso", ""); // sin mensajes viejos ("Cuenta creada…") en la pantalla de acceso
     $("#vista-panel").classList.add("oculto");
     $("#vista-acceso").classList.remove("oculto");
 }

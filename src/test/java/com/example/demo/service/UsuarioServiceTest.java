@@ -22,6 +22,17 @@ class UsuarioServiceTest {
     private UsuarioRepository usuarioRepository;
 
     @Test
+    void elEmailSeGuardaSinEspaciosYEnMinusculas() {
+        usuarioService.crear(new UsuarioRequestDTO("Mixto", "  Mixto@Test.COM ", "secreto123"));
+
+        assertTrue(usuarioRepository.findByEmail("mixto@test.com").isPresent());
+        assertEquals("mixto@test.com",
+                usuarioService.login(new LoginRequestDTO(" MIXTO@test.com", "secreto123")).email());
+        assertThrows(EmailAlreadyExistsException.class,
+                () -> usuarioService.crear(new UsuarioRequestDTO("Otro", "mixto@TEST.com", "secreto123")));
+    }
+
+    @Test
     void guardaLaContrasenaHasheadaYPermiteLogin() {
         usuarioService.crear(new UsuarioRequestDTO("Ana", "ana@test.com", "secreto123"));
 
