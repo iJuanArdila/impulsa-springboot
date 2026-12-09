@@ -114,6 +114,29 @@
         </div>
     </main>
 
+    <!-- Calendario de publicaciones (RF06) -->
+    <main id="vista-calendario" class="analisis oculto">
+        <section class="tarjeta filtros">
+            <label>Negocio <select id="cal-negocio"></select></label>
+            <div class="navegacion-mes">
+                <button id="cal-anterior" class="secundario" aria-label="Mes anterior">&lsaquo;</button>
+                <strong id="cal-mes"></strong>
+                <button id="cal-siguiente" class="secundario" aria-label="Mes siguiente">&rsaquo;</button>
+                <button id="cal-hoy" class="secundario chico">Hoy</button>
+            </div>
+        </section>
+        <p id="mensaje-calendario" class="mensaje"></p>
+        <section class="tarjeta">
+            <div id="cal-grilla" class="calendario"></div>
+            <p class="leyenda">
+                <span class="etiqueta borrador">Borrador</span>
+                <span class="etiqueta programada">Programada</span>
+                <span class="etiqueta publicada">Publicada</span>
+                Haz clic en una publicación para ver su análisis.
+            </p>
+        </section>
+    </main>
+
     <!-- Ideas de contenido generadas con plantillas (RF07) -->
     <main id="vista-ideas" class="analisis oculto">
         <section class="tarjeta filtros">

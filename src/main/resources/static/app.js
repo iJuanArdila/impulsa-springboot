@@ -192,11 +192,21 @@ function entrarAlPanel(usuario) {
     const analisis = el("button", { textContent: "Análisis" });
     analisis.dataset.recurso = "analisis";
     analisis.addEventListener("click", abrirAnalisis);
+    const calendario = el("button", { textContent: "Calendario" });
+    calendario.dataset.recurso = "calendario";
+    calendario.addEventListener("click", abrirCalendario);
     const ideas = el("button", { textContent: "Ideas" });
     ideas.dataset.recurso = "ideas";
     ideas.addEventListener("click", abrirIdeas);
-    menu.append(analisis, ideas);
+    menu.append(calendario, analisis, ideas);
     abrirRecurso(recursoActual);
+}
+
+const VISTAS = ["#vista-crud", "#vista-analisis", "#vista-calendario", "#vista-ideas"];
+
+// Muestra solo la vista indicada y oculta las demás
+function mostrarVista(selector) {
+    VISTAS.forEach(v => $(v).classList.toggle("oculto", v !== selector));
 }
 
 function marcarMenu(clave) {
@@ -206,9 +216,7 @@ function marcarMenu(clave) {
 async function abrirRecurso(clave) {
     recursoActual = clave;
     editandoId = null;
-    $("#vista-analisis").classList.add("oculto");
-    $("#vista-ideas").classList.add("oculto");
-    $("#vista-crud").classList.remove("oculto");
+    mostrarVista("#vista-crud");
     marcarMenu(clave);
     mostrar("#mensaje-recurso", "");
     await cargarReferencias();
@@ -408,9 +416,7 @@ function botonVer(publicacionId) {
 }
 
 async function abrirAnalisis() {
-    $("#vista-crud").classList.add("oculto");
-    $("#vista-ideas").classList.add("oculto");
-    $("#vista-analisis").classList.remove("oculto");
+    mostrarVista("#vista-analisis");
     marcarMenu("analisis");
     mostrar("#mensaje-analisis", "");
 
@@ -554,14 +560,102 @@ $("#an-analizar").addEventListener("click", analizarNegocio);
 $("#an-negocio").addEventListener("change", analizarNegocio);
 $("#an-criterio").addEventListener("change", pintarComparacion);
 
+// ---------- Calendario de publicaciones (RF06) ----------
+
+let mesCalendario = primerDiaDelMes(new Date());
+let publicacionesCalendario = [];
+
+function primerDiaDelMes(fecha) {
+    return new Date(fecha.getFullYear(), fecha.getMonth(), 1);
+}
+
+// "2026-12-09" en hora local (toISOString usaría UTC y podría dar el día anterior)
+function fechaISO(fecha) {
+    const dos = n => String(n).padStart(2, "0");
+    return `${fecha.getFullYear()}-${dos(fecha.getMonth() + 1)}-${dos(fecha.getDate())}`;
+}
+
+async function abrirCalendario() {
+    mostrarVista("#vista-calendario");
+    marcarMenu("calendario");
+    mostrar("#mensaje-calendario", "");
+
+    let negocios = [];
+    try {
+        [negocios, publicacionesCalendario] = await Promise.all([api("/negocios"), api("/publicaciones")]);
+    } catch (err) {
+        mostrar("#mensaje-calendario", err.message, "error");
+        return;
+    }
+    const select = $("#cal-negocio");
+    const anterior = select.value;
+    select.replaceChildren(...negocios.map(n => el("option", { value: n.id, textContent: n.nombre })));
+    if (negocios.some(n => String(n.id) === anterior)) select.value = anterior;
+    if (negocios.length === 0) {
+        mostrar("#mensaje-calendario", "Primero registra un negocio y sus publicaciones.");
+    }
+    pintarCalendario();
+}
+
+function pintarCalendario() {
+    const negocioId = Number($("#cal-negocio").value);
+    const anio = mesCalendario.getFullYear();
+    const mes = mesCalendario.getMonth();
+    $("#cal-mes").textContent = mesCalendario.toLocaleDateString("es-CO", { month: "long", year: "numeric" });
+
+    // Publicaciones del negocio agrupadas por fecha prevista
+    const porFecha = {};
+    publicacionesCalendario
+        .filter(p => p.negocioId === negocioId)
+        .forEach(p => (porFecha[p.fechaPrevista] ??= []).push(p));
+
+    // La grilla va del lunes de la semana del día 1 al domingo de la semana del último día
+    const lunesAntes = d => (d.getDay() + 6) % 7; // días desde el lunes anterior
+    const primero = new Date(anio, mes, 1);
+    const ultimo = new Date(anio, mes + 1, 0);
+    const inicio = new Date(anio, mes, 1 - lunesAntes(primero));
+    const fin = new Date(anio, mes, ultimo.getDate() + 6 - lunesAntes(ultimo));
+    const hoy = fechaISO(new Date());
+
+    const celdas = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
+        .map(d => el("div", { className: "dia-semana", textContent: d }));
+    for (let dia = new Date(inicio); dia <= fin; dia.setDate(dia.getDate() + 1)) {
+        const iso = fechaISO(dia);
+        const clases = ["dia"];
+        if (dia.getMonth() !== mes) clases.push("fuera");
+        if (iso === hoy) clases.push("hoy");
+        const eventos = (porFecha[iso] || []).map(p => {
+            const objetivo = OBJETIVOS.find(o => o.valor === p.objetivo)?.texto ?? p.objetivo;
+            const b = el("button", {
+                className: "evento " + p.estado.toLowerCase(),
+                textContent: `${p.formato} · ${objetivo}`,
+                title: `#${p.id} · ${p.formato} · ${objetivo} · ${p.estado}`,
+            });
+            b.addEventListener("click", () => verAnalisisPublicacion(p.id));
+            return b;
+        });
+        celdas.push(el("div", { className: clases.join(" ") },
+            el("span", { className: "numero", textContent: dia.getDate() }), ...eventos));
+    }
+    $("#cal-grilla").replaceChildren(...celdas);
+}
+
+function moverMes(delta) {
+    mesCalendario = new Date(mesCalendario.getFullYear(), mesCalendario.getMonth() + delta, 1);
+    pintarCalendario();
+}
+
+$("#cal-negocio").addEventListener("change", pintarCalendario);
+$("#cal-anterior").addEventListener("click", () => moverMes(-1));
+$("#cal-siguiente").addEventListener("click", () => moverMes(1));
+$("#cal-hoy").addEventListener("click", () => { mesCalendario = primerDiaDelMes(new Date()); pintarCalendario(); });
+
 // ---------- Ideas de contenido (RF07) ----------
 
 let productosIdeas = [];
 
 async function abrirIdeas() {
-    $("#vista-crud").classList.add("oculto");
-    $("#vista-analisis").classList.add("oculto");
-    $("#vista-ideas").classList.remove("oculto");
+    mostrarVista("#vista-ideas");
     marcarMenu("ideas");
     mostrar("#mensaje-ideas", "");
 

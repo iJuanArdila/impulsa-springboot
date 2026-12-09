@@ -400,6 +400,7 @@ Si el `index.html` se abre desde otro servidor local (el navegador integrado de 
 
 - Pantallas de registro y login que consumen `/api/v1/usuarios`.
 - CRUD de negocios, productos, publicaciones y métricas, con listas desplegables para elegir el negocio o la publicación relacionada, el estado y el objetivo de marketing.
+- Pestaña **Calendario** (RF06): muestra por mes las publicaciones del negocio en su fecha prevista, con su formato y objetivo y un color según el estado (borrador, programada o publicada). Al hacer clic en una se abre su análisis. Se arma en el navegador con `GET /api/v1/publicaciones`, así que no necesita un endpoint nuevo.
 - Pestaña **Análisis**: se elige el negocio y, si se quiere, un periodo. Muestra indicadores, recomendaciones, rendimiento por formato, mejor publicación, comparación (con selector de criterio) e historial.
 - Pestaña **Ideas**: se eligen el negocio, el producto (opcional) y el objetivo, y muestra tres ideas con su formato, texto y hashtags, cada una con un botón para copiar el texto.
 - Botón **Analizar** en las tablas de publicaciones y métricas, que abre el análisis de esa publicación.
