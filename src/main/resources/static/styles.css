@@ -110,6 +110,71 @@ td.acciones { white-space: nowrap; }
 td.acciones button + button { margin-left: 4px; }
 .vacio { color: var(--suave); }
 
+/* ---------- Análisis ---------- */
+.analisis { display: flex; flex-direction: column; gap: 20px; padding: 20px; }
+.analisis > .mensaje:empty { display: none; }
+#an-resultados { display: flex; flex-direction: column; gap: 20px; }
+#an-resultados.oculto { display: none; }
+
+.filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.filtros label { min-width: 160px; }
+
+.indicadores {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+}
+.indicador {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    background: var(--tarjeta);
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    padding: 14px 16px;
+}
+.indicador-titulo { font-size: 0.8rem; color: var(--suave); }
+.indicador strong { font-size: 1.5rem; }
+.indicador small { color: var(--suave); font-size: 0.75rem; }
+
+.recomendaciones { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.recomendaciones li { line-height: 1.4; }
+
+.dos-columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+.mejor p { margin: 0 0 8px; }
+
+.encabezado-seccion { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.encabezado-seccion h2 { margin: 0; }
+label.en-linea { flex-direction: row; align-items: center; gap: 8px; }
+
+.etiqueta {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    vertical-align: middle;
+}
+.etiqueta.alto { background: #dcf3e3; color: var(--exito); }
+.etiqueta.medio { background: #fff4d6; color: #8a5a00; }
+.etiqueta.bajo { background: #fde2e2; color: var(--peligro); }
+.etiqueta.sin_datos { background: var(--fondo); color: var(--suave); }
+
+dialog {
+    width: min(560px, calc(100% - 32px));
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    padding: 20px;
+}
+dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
+dialog h3 { margin: 16px 0 8px; font-size: 1rem; }
+dialog form { margin-top: 16px; align-items: flex-end; }
+.datos { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 12px 0 0; font-size: 0.9rem; }
+.datos dt { color: var(--suave); }
+.datos dd { margin: 0; font-weight: 600; }
+
 @media (max-width: 760px) {
     .panel { grid-template-columns: 1fr; padding: 16px; }
+    .analisis { padding: 16px; }
+    .dos-columnas { grid-template-columns: 1fr; }
 }

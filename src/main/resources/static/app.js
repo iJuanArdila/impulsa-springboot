@@ -29,6 +29,7 @@ const RECURSOS = {
     publicaciones: {
         titulo: "Publicaciones",
         singular: "publicación",
+        publicacionDe: fila => fila.id, // habilita el botón "Analizar"
         campos: [
             { nombre: "fechaPrevista", etiqueta: "Fecha prevista", tipo: "date", requerido: true },
             { nombre: "formato", etiqueta: "Formato (post, reel, historia…)", requerido: true },
@@ -40,6 +41,7 @@ const RECURSOS = {
     metricas: {
         titulo: "Métricas",
         singular: "métrica",
+        publicacionDe: fila => fila.publicacionId,
         campos: [
             { nombre: "alcance", etiqueta: "Alcance", tipo: "number", requerido: true },
             { nombre: "interacciones", etiqueta: "Interacciones", tipo: "number", requerido: true },
@@ -176,13 +178,23 @@ function entrarAlPanel(usuario) {
         b.addEventListener("click", () => abrirRecurso(clave));
         return b;
     }));
+    const analisis = el("button", { textContent: "Análisis" });
+    analisis.dataset.recurso = "analisis";
+    analisis.addEventListener("click", abrirAnalisis);
+    menu.append(analisis);
     abrirRecurso(recursoActual);
+}
+
+function marcarMenu(clave) {
+    document.querySelectorAll("#menu button").forEach(b => b.classList.toggle("activa", b.dataset.recurso === clave));
 }
 
 async function abrirRecurso(clave) {
     recursoActual = clave;
     editandoId = null;
-    document.querySelectorAll("#menu button").forEach(b => b.classList.toggle("activa", b.dataset.recurso === clave));
+    $("#vista-analisis").classList.add("oculto");
+    $("#vista-crud").classList.remove("oculto");
+    marcarMenu(clave);
     mostrar("#mensaje-recurso", "");
     await cargarReferencias();
     pintarFormulario();
@@ -308,7 +320,14 @@ async function pintarTabla() {
             });
             const borrar = el("button", { className: "peligro chico", textContent: "Eliminar" });
             borrar.addEventListener("click", () => eliminar(fila.id));
-            tr.append(el("td", { className: "acciones" }, editar, borrar));
+            const acciones = el("td", { className: "acciones" });
+            if (r.publicacionDe) {
+                const analizar = el("button", { className: "chico", textContent: "Analizar" });
+                analizar.addEventListener("click", () => verAnalisisPublicacion(r.publicacionDe(fila)));
+                acciones.append(analizar);
+            }
+            acciones.append(editar, borrar);
+            tr.append(acciones);
         }
         return tr;
     });
@@ -338,6 +357,182 @@ async function eliminar(id) {
         mostrar("#mensaje-recurso", err.message, "error");
     }
 }
+
+// ---------- Análisis (RF09 a RF12) ----------
+
+const RENDIMIENTO = { ALTO: "Alto", MEDIO: "Medio", BAJO: "Bajo", SIN_DATOS: "Sin datos" };
+
+const num = n => (n == null ? "—" : Number(n).toLocaleString("es-CO"));
+const pct = n => (n == null ? "—" : `${Number(n).toFixed(1)}%`);
+
+function etiquetaRendimiento(valor) {
+    return el("span", { className: "etiqueta " + valor.toLowerCase(), textContent: RENDIMIENTO[valor] || valor });
+}
+
+function listaRecomendaciones(textos) {
+    return textos.map(t => el("li", { textContent: t }));
+}
+
+// Arma una tabla a partir de columnas [{ titulo, valor: fila => texto o nodo }]
+function llenarTabla(tabla, columnas, filas, textoVacio) {
+    const encabezado = el("tr", {}, ...columnas.map(c => el("th", { textContent: c.titulo })));
+    const cuerpo = filas.length
+        ? filas.map(f => el("tr", {}, ...columnas.map(c => el("td", {}, c.valor(f) ?? ""))))
+        : [el("tr", {}, el("td", { className: "vacio", colSpan: columnas.length, textContent: textoVacio }))];
+    tabla.replaceChildren(el("thead", {}, encabezado), el("tbody", {}, ...cuerpo));
+}
+
+function botonVer(publicacionId) {
+    const b = el("button", { className: "secundario chico", textContent: "Ver" });
+    b.addEventListener("click", () => verAnalisisPublicacion(publicacionId));
+    return b;
+}
+
+async function abrirAnalisis() {
+    $("#vista-crud").classList.add("oculto");
+    $("#vista-analisis").classList.remove("oculto");
+    marcarMenu("analisis");
+    mostrar("#mensaje-analisis", "");
+
+    let negocios = [];
+    try { negocios = await api("/negocios"); } catch (err) { mostrar("#mensaje-analisis", err.message, "error"); }
+    const select = $("#an-negocio");
+    const anterior = select.value;
+    select.replaceChildren(...negocios.map(n => el("option", { value: n.id, textContent: n.nombre })));
+    if (negocios.some(n => String(n.id) === anterior)) select.value = anterior;
+
+    if (negocios.length === 0) {
+        $("#an-resultados").classList.add("oculto");
+        mostrar("#mensaje-analisis", "Primero registra un negocio con publicaciones y métricas.");
+        return;
+    }
+    await analizarNegocio();
+}
+
+function consultaPeriodo() {
+    const params = new URLSearchParams();
+    if ($("#an-desde").value) params.set("desde", $("#an-desde").value);
+    if ($("#an-hasta").value) params.set("hasta", $("#an-hasta").value);
+    return params;
+}
+
+async function analizarNegocio() {
+    const id = $("#an-negocio").value;
+    if (!id) return;
+    const periodo = consultaPeriodo();
+    try {
+        const [estadisticas, historial] = await Promise.all([
+            api(`/negocios/${id}/estadisticas?${periodo}`),
+            api(`/negocios/${id}/historial?${periodo}`),
+        ]);
+        mostrar("#mensaje-analisis", "");
+        pintarEstadisticas(estadisticas);
+        pintarHistorial(historial);
+        await pintarComparacion();
+        $("#an-resultados").classList.remove("oculto");
+    } catch (err) {
+        $("#an-resultados").classList.add("oculto");
+        mostrar("#mensaje-analisis", err.message, "error");
+    }
+}
+
+function pintarEstadisticas(e) {
+    const indicadores = [
+        ["Publicaciones", `${e.publicacionesConMetricas} / ${e.publicaciones}`, "con métricas / total"],
+        ["Alcance", num(e.alcanceTotal), "personas alcanzadas"],
+        ["Interacciones", num(e.interaccionesTotal), "me gusta, comentarios…"],
+        ["Mensajes", num(e.mensajesTotal), "consultas recibidas"],
+        ["Ventas", num(e.ventasTotal), "ventas asociadas"],
+        ["Tasa de interacción", pct(e.tasaInteraccionPromedio), "interacciones / alcance"],
+        ["Tasa de conversión", pct(e.tasaConversionPromedio), "ventas / mensajes"],
+    ];
+    $("#an-indicadores").replaceChildren(...indicadores.map(([titulo, valor, ayuda]) =>
+        el("div", { className: "indicador" },
+            el("span", { className: "indicador-titulo", textContent: titulo }),
+            el("strong", { textContent: valor }),
+            el("small", { textContent: ayuda }))));
+
+    $("#an-recomendaciones").replaceChildren(...listaRecomendaciones(e.recomendaciones));
+
+    llenarTabla($("#an-formatos"), [
+        { titulo: "Formato", valor: f => f.formato },
+        { titulo: "Publicaciones", valor: f => num(f.publicaciones) },
+        { titulo: "Interacción promedio", valor: f => pct(f.tasaInteraccionPromedio) },
+        { titulo: "Ventas", valor: f => num(f.ventas) },
+    ], e.porFormato, "Sin publicaciones con métricas.");
+
+    const m = e.mejorPublicacion;
+    $("#an-mejor").replaceChildren(m
+        ? el("div", { className: "mejor" },
+            el("p", {}, el("strong", { textContent: `#${m.publicacionId} · ${m.formato}` }), ` — ${m.fechaPrevista}`),
+            el("p", { className: "vacio", textContent: m.objetivo }),
+            el("p", {}, "Interacción ", el("strong", { textContent: pct(m.tasaInteraccion) }),
+                " · Conversión ", el("strong", { textContent: pct(m.tasaConversion) }), " ", etiquetaRendimiento(m.rendimiento)),
+            botonVer(m.publicacionId))
+        : el("p", { className: "vacio", textContent: "Aún no hay publicaciones con métricas." }));
+}
+
+async function pintarComparacion() {
+    const criterio = $("#an-criterio").value;
+    const periodo = consultaPeriodo();
+    periodo.set("criterio", criterio);
+    try {
+        const ranking = await api(`/negocios/${$("#an-negocio").value}/comparacion?${periodo}`);
+        llenarTabla($("#an-comparacion"), [
+            { titulo: "#", valor: f => String(ranking.indexOf(f) + 1) },
+            { titulo: "Fecha", valor: f => f.fechaPrevista },
+            { titulo: "Formato", valor: f => f.formato },
+            { titulo: "Alcance", valor: f => num(f.alcance) },
+            { titulo: "Interacciones", valor: f => num(f.interacciones) },
+            { titulo: "Mensajes", valor: f => num(f.mensajesRecibidos) },
+            { titulo: "Ventas", valor: f => num(f.ventas) },
+            { titulo: "T. interacción", valor: f => pct(f.tasaInteraccion) },
+            { titulo: "T. conversión", valor: f => pct(f.tasaConversion) },
+            { titulo: "Rendimiento", valor: f => etiquetaRendimiento(f.rendimiento) },
+        ], ranking, "Sin publicaciones con métricas para comparar.");
+    } catch (err) {
+        mostrar("#mensaje-analisis", err.message, "error");
+    }
+}
+
+function pintarHistorial(historial) {
+    llenarTabla($("#an-historial"), [
+        { titulo: "Fecha", valor: f => f.fechaPrevista },
+        { titulo: "Formato", valor: f => f.formato },
+        { titulo: "Objetivo", valor: f => f.objetivo },
+        { titulo: "Estado", valor: f => f.estado },
+        { titulo: "Mediciones", valor: f => num(f.mediciones) },
+        { titulo: "T. interacción", valor: f => pct(f.tasaInteraccion) },
+        { titulo: "Rendimiento", valor: f => etiquetaRendimiento(f.rendimiento) },
+        { titulo: "", valor: f => botonVer(f.publicacionId) },
+    ], historial, "No hay publicaciones en este periodo.");
+}
+
+async function verAnalisisPublicacion(publicacionId) {
+    const contenido = $("#contenido-dialogo");
+    try {
+        const a = await api(`/publicaciones/${publicacionId}/analisis`);
+        const datos = [
+            ["Alcance", num(a.alcance)], ["Interacciones", num(a.interacciones)],
+            ["Mensajes", num(a.mensajesRecibidos)], ["Ventas", num(a.ventas)],
+            ["Tasa de interacción", pct(a.tasaInteraccion)], ["Tasa de mensajes", pct(a.tasaMensajes)],
+            ["Tasa de conversión", pct(a.tasaConversion)], ["Mediciones registradas", num(a.mediciones)],
+        ];
+        contenido.replaceChildren(
+            el("h2", {}, `Publicación #${a.publicacionId} · ${a.formato} `, etiquetaRendimiento(a.rendimiento)),
+            el("p", { className: "vacio", textContent: `${a.fechaPrevista} · ${a.estado} · Objetivo: ${a.objetivo}` }),
+            el("dl", { className: "datos" }, ...datos.flatMap(([k, v]) => [el("dt", { textContent: k }), el("dd", { textContent: v })])),
+            el("h3", { textContent: "Recomendaciones" }),
+            el("ul", { className: "recomendaciones" }, ...listaRecomendaciones(a.recomendaciones)));
+    } catch (err) {
+        contenido.replaceChildren(el("p", { className: "mensaje error", textContent: err.message }));
+    }
+    $("#dialogo-analisis").showModal();
+}
+
+$("#an-analizar").addEventListener("click", analizarNegocio);
+$("#an-negocio").addEventListener("change", analizarNegocio);
+$("#an-criterio").addEventListener("change", pintarComparacion);
 
 // Si ya había una sesión abierta en esta pestaña, entra directo al panel
 const sesion = usuarioSesion();

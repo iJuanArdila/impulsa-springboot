@@ -46,7 +46,7 @@
         </span>
     </header>
 
-    <main class="panel">
+    <main id="vista-crud" class="panel">
         <section class="tarjeta">
             <h2 id="titulo-form"></h2>
             <form id="form-recurso"></form>
@@ -60,7 +60,66 @@
             </div>
         </section>
     </main>
+
+    <!-- Análisis: estadísticas, recomendaciones, comparación e historial (RF09 a RF12) -->
+    <main id="vista-analisis" class="analisis oculto">
+        <section class="tarjeta filtros">
+            <label>Negocio <select id="an-negocio"></select></label>
+            <label>Desde <input id="an-desde" type="date"></label>
+            <label>Hasta <input id="an-hasta" type="date"></label>
+            <button id="an-analizar">Analizar</button>
+        </section>
+        <p id="mensaje-analisis" class="mensaje"></p>
+
+        <div id="an-resultados" class="oculto">
+            <section id="an-indicadores" class="indicadores"></section>
+
+            <section class="tarjeta">
+                <h2>Recomendaciones</h2>
+                <ul id="an-recomendaciones" class="recomendaciones"></ul>
+            </section>
+
+            <div class="dos-columnas">
+                <section class="tarjeta">
+                    <h2>Rendimiento por formato</h2>
+                    <div class="tabla-contenedor"><table id="an-formatos"></table></div>
+                </section>
+                <section class="tarjeta">
+                    <h2>Mejor publicación</h2>
+                    <div id="an-mejor"></div>
+                </section>
+            </div>
+
+            <section class="tarjeta">
+                <div class="encabezado-seccion">
+                    <h2>Comparación de publicaciones</h2>
+                    <label class="en-linea">Ordenar por
+                        <select id="an-criterio">
+                            <option value="TASA_INTERACCION">Tasa de interacción</option>
+                            <option value="TASA_CONVERSION">Tasa de conversión</option>
+                            <option value="ALCANCE">Alcance</option>
+                            <option value="INTERACCIONES">Interacciones</option>
+                            <option value="MENSAJES">Mensajes</option>
+                            <option value="VENTAS">Ventas</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="tabla-contenedor"><table id="an-comparacion"></table></div>
+            </section>
+
+            <section class="tarjeta">
+                <h2>Historial de resultados</h2>
+                <div class="tabla-contenedor"><table id="an-historial"></table></div>
+            </section>
+        </div>
+    </main>
 </div>
+
+<!-- Análisis de una publicación (se abre desde Publicaciones, Métricas o el historial) -->
+<dialog id="dialogo-analisis">
+    <div id="contenido-dialogo"></div>
+    <form method="dialog"><button class="secundario">Cerrar</button></form>
+</dialog>
 
 <script src="app.js"></script>
 </body>
