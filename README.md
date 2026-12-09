@@ -12,10 +12,11 @@ API REST en Spring Boot para que pequeños negocios planeen sus publicaciones en
 4. [Base de datos](#4-base-de-datos)
 5. [Componentes por capa](#5-componentes-por-capa)
 6. [Registro, login y contraseñas](#6-registro-login-y-contraseñas)
-7. [Swagger](#7-swagger)
-8. [Postman](#8-postman)
-9. [Frontend](#9-frontend)
-10. [Decisiones de diseño y preguntas frecuentes](#10-decisiones-de-diseño-y-preguntas-frecuentes)
+7. [Análisis y recomendaciones](#7-análisis-y-recomendaciones)
+8. [Swagger](#8-swagger)
+9. [Postman](#9-postman)
+10. [Frontend](#10-frontend)
+11. [Decisiones de diseño y preguntas frecuentes](#11-decisiones-de-diseño-y-preguntas-frecuentes)
 
 ---
 
@@ -195,7 +196,7 @@ El paquete `jdbc` contiene la versión "a mano" del mismo patrón, con `DriverMa
 | PUT | `/api/v1/{recurso}/{id}` | Actualizar | 200 | 400, 404 |
 | DELETE | `/api/v1/{recurso}/{id}` | Eliminar | 204 | 404, 409 (tiene dependientes) |
 
-Los recursos son `negocios`, `productos`, `publicaciones` y `metricas`. Usuarios tiene sus propias rutas (ver [sección 6](#6-registro-login-y-contraseñas)).
+Los recursos son `negocios`, `productos`, `publicaciones` y `metricas`. Usuarios tiene sus propias rutas (ver [sección 6](#6-registro-login-y-contraseñas)), igual que el análisis (ver [sección 7](#7-análisis-y-recomendaciones)).
 
 `@PathVariable` toma el `{id}` de la URL, `@RequestBody` convierte el JSON en un DTO y `@Valid` activa las validaciones. `ResponseEntity<T>` permite elegir el código de estado. El controller es "delgado": solo traduce HTTP a llamadas al service.
 
@@ -264,7 +265,53 @@ Lo implementa `config/Sha256BCryptPasswordEncoder`, registrado como el `Password
 - **Partes de un hash BCrypt:** `$2a$` (versión) + `10$` (costo: 2¹⁰ iteraciones) + 22 caracteres de sal + 31 caracteres de hash. La sal hace que dos usuarios con la misma contraseña tengan hashes distintos, lo que inutiliza las *rainbow tables*.
 - **Por qué el pre-hash SHA-256.** BCrypt solo procesa los primeros 72 bytes y descarta el resto en silencio. Sin el pre-hash, dos contraseñas largas que solo difieren después del byte 72 darían el mismo hash. SHA-256 las reduce siempre a 32 bytes; la protección contra fuerza bruta la sigue dando BCrypt. Lo comprueba un test de `UsuarioServiceTest`.
 
-## 7. Swagger
+## 7. Análisis y recomendaciones
+
+Cubre los requisitos RF09 (estadísticas), RF10 (comparación), RF11 (recomendaciones) y RF12 (historial) de la propuesta. Tal como dice la propuesta, **no usa IA ni se conecta a las redes sociales**: aplica reglas predefinidas sobre las métricas ingresadas a mano. No necesita tablas nuevas; todo se calcula en `AnalisisService` a partir de las publicaciones y métricas guardadas.
+
+| Método | Ruta | Requisito | Devuelve |
+|---|---|---|---|
+| GET | `/api/v1/publicaciones/{id}/analisis` | RF11 | Tasas, rendimiento y recomendaciones de una publicación |
+| GET | `/api/v1/negocios/{id}/estadisticas?desde=&hasta=` | RF09 + RF11 | Totales y promedios del periodo, rendimiento por formato, mejor publicación y recomendaciones generales |
+| GET | `/api/v1/negocios/{id}/comparacion?criterio=` | RF10 | Publicaciones con métricas ordenadas de mejor a peor |
+| GET | `/api/v1/negocios/{id}/historial?desde=&hasta=` | RF12 | Todas las publicaciones del periodo, de la más reciente a la más antigua, con su análisis |
+
+`desde` y `hasta` son opcionales (formato `yyyy-MM-dd`) y filtran por la fecha prevista de la publicación. Los criterios de comparación son `ALCANCE`, `INTERACCIONES`, `MENSAJES`, `VENTAS`, `TASA_INTERACCION` (por defecto) y `TASA_CONVERSION`. Un periodo con `desde` posterior a `hasta` o un criterio inexistente responden **400**; un negocio inexistente, **404**.
+
+### Indicadores
+
+Una publicación puede tener varias mediciones en el tiempo. Cada medición es un corte acumulado, así que se analiza **la más reciente** (la de mayor id).
+
+| Indicador | Fórmula | Qué mide |
+|---|---|---|
+| Tasa de interacción | interacciones / alcance × 100 | Cuánto conecta el contenido con quien lo ve |
+| Tasa de mensajes | mensajes / alcance × 100 | Cuántos se animan a escribir |
+| Tasa de conversión | ventas / mensajes × 100 | Cuántas consultas terminan en venta |
+
+**Rendimiento** según la tasa de interacción: `BAJO` si es menor a 1 %, `ALTO` si es de 3,5 % o más, `MEDIO` en el resto y `SIN_DATOS` si la publicación no tiene métricas. Los umbrales son constantes al inicio de `AnalisisService`, así que se pueden ajustar en un solo lugar.
+
+### Reglas de recomendación
+
+Por publicación:
+
+| Condición | Recomendación |
+|---|---|
+| Sin métricas | Registrar las métricas (o publicarla primero, si es borrador o está programada) |
+| Alcance 0 | Verificar que se publicó y probar otro horario o hashtags locales |
+| Interacción < 1 % | Formato más visual (reel, carrusel) y cerrar con una pregunta o llamado a la acción |
+| Interacción ≥ 3,5 % | Repetir ese formato con otros productos |
+| 0 mensajes | Agregar un llamado a la acción claro (por ejemplo, el WhatsApp) |
+| Conversión < 10 % | Responder más rápido e incluir precio y medios de pago |
+| Conversión ≥ 30 % | Conseguir más alcance (pauta o colaboraciones) |
+| El objetivo menciona ventas y hubo 0 ventas | Mostrar producto, precio y cómo comprar |
+| Alcance menor a la mitad del promedio del negocio | Probar otro día u hora |
+| Interacción 20 % por encima del promedio del negocio | Usarla como referencia |
+
+Del negocio (en el periodo): publicaciones publicadas sin métricas, borradores sin programar, el formato con mejor interacción frente al peor, el día de la semana con mejor interacción, conversión general baja e interacción general baja.
+
+`AnalisisServiceTest` comprueba estas reglas con un escenario conocido: un reel con buen rendimiento, un post con rendimiento bajo y un borrador sin métricas.
+
+## 8. Swagger
 
 Con la aplicación corriendo: http://localhost:8080/swagger-ui.html
 
@@ -272,29 +319,30 @@ Swagger implementa la especificación **OpenAPI 3**: genera la documentación a 
 
 | Anotación | Uso en el proyecto |
 |---|---|
-| `@Tag` | Agrupa los endpoints de cada controlador (Negocios, Productos, Publicaciones, Métricas, Usuarios) |
+| `@Tag` | Agrupa los endpoints de cada controlador (Negocios, Productos, Publicaciones, Métricas, Usuarios, Análisis) |
 | `@Operation` | Resumen y descripción de cada endpoint |
 | `@ApiResponses` / `@ApiResponse` | Códigos posibles de cada endpoint (200, 201, 204, 400, 401, 404, 409) |
 | `@Parameter` | Descripción de los `{id}` de la URL |
 
 `OpenApiConfig` define el título, la versión y la descripción que aparecen en la parte superior de Swagger UI.
 
-## 8. Postman
+## 9. Postman
 
 Importar `postman/Impulsa.postman_collection.json`. La variable `baseUrl` ya viene configurada como `http://localhost:8080`.
 
-Tiene 35 peticiones en el orden recomendado:
+Tiene 43 peticiones en el orden recomendado:
 
 1. **Usuarios:** registro, email repetido (409), datos inválidos (400), login correcto, contraseña incorrecta (401), usuario inexistente (404), listar y consultar.
 2. **Negocios:** CRUD y errores.
 3. **Productos:** usan el `negocioId` creado.
 4. **Publicaciones:** estado `BORRADOR`, `PROGRAMADA` o `PUBLICADA`.
 5. **Métricas:** usan el `publicacionId` creado.
-6. **Eliminar:** primero muestra el 409 al borrar un negocio con dependientes, luego borra en orden métrica → publicación → producto → negocio.
+6. **Análisis:** analiza la publicación creada; estadísticas (completas y por periodo), comparación por ventas, historial y los errores 400 y 404.
+7. **Eliminar:** primero muestra el 409 al borrar un negocio con dependientes, luego borra en orden métrica → publicación → producto → negocio.
 
 Cada petición guarda en variables los ids que usan las siguientes, así que la colección se puede correr completa con el *Collection Runner*.
 
-## 9. Frontend
+## 10. Frontend
 
 HTML, CSS y JavaScript sin frameworks en `src/main/resources/static/`, servidos por el mismo Spring Boot. Se abre en http://localhost:8080.
 
@@ -302,12 +350,14 @@ Si el `index.html` se abre desde otro servidor local (el navegador integrado de 
 
 - Pantallas de registro y login que consumen `/api/v1/usuarios`.
 - CRUD de negocios, productos, publicaciones y métricas, con listas desplegables para elegir el negocio o la publicación relacionada.
+- Pestaña **Análisis**: se elige el negocio y, si se quiere, un periodo. Muestra indicadores, recomendaciones, rendimiento por formato, mejor publicación, comparación (con selector de criterio) e historial.
+- Botón **Analizar** en las tablas de publicaciones y métricas, que abre el análisis de esa publicación.
 - Lista de usuarios registrados (sin contraseñas).
 - Muestra los mensajes de error que devuelve el `GlobalExceptionHandler`.
 
 La API no emite tokens: el frontend solo recuerda qué usuario inició sesión (`sessionStorage`) y los endpoints de la API no están protegidos. Proteger las rutas con Spring Security y JWT es la siguiente mejora natural.
 
-## 10. Decisiones de diseño y preguntas frecuentes
+## 11. Decisiones de diseño y preguntas frecuentes
 
 - **¿Por qué inyección por constructor?** Las dependencias son obligatorias e inmutables (`final`) y es fácil probarlas.
 - **¿Qué hace `JpaRepository`?** Entrega un CRUD completo sin escribir SQL; Spring genera la implementación.

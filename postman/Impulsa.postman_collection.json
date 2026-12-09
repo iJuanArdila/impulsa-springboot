@@ -1154,7 +1154,296 @@
       ]
     },
     {
-      "name": "6. Eliminar (en orden por las llaves foráneas)",
+      "name": "6. Análisis (estadísticas, comparación, historial y recomendaciones)",
+      "item": [
+        {
+          "name": "Analizar publicación",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Trae recomendaciones\", () => pm.expect(pm.response.json().recomendaciones).to.be.an(\"array\").that.is.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/publicaciones/{{publicacionId}}/analisis",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "publicaciones",
+                "{{publicacionId}}",
+                "analisis"
+              ]
+            },
+            "description": "Tasas de interacción, mensajes y conversión, rendimiento (ALTO/MEDIO/BAJO) y recomendaciones por reglas."
+          }
+        },
+        {
+          "name": "Estadísticas del negocio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/negocios/{{negocioId}}/estadisticas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "negocios",
+                "{{negocioId}}",
+                "estadisticas"
+              ]
+            },
+            "description": "Totales, promedios, rendimiento por formato, mejor publicación y recomendaciones generales."
+          }
+        },
+        {
+          "name": "Estadísticas por periodo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/negocios/{{negocioId}}/estadisticas?desde=2026-12-01&hasta=2026-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "negocios",
+                "{{negocioId}}",
+                "estadisticas"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "2026-12-01"
+                },
+                {
+                  "key": "hasta",
+                  "value": "2026-12-31"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Comparar publicaciones por ventas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/negocios/{{negocioId}}/comparacion?criterio=VENTAS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "negocios",
+                "{{negocioId}}",
+                "comparacion"
+              ],
+              "query": [
+                {
+                  "key": "criterio",
+                  "value": "VENTAS"
+                }
+              ]
+            },
+            "description": "Criterios: ALCANCE, INTERACCIONES, MENSAJES, VENTAS, TASA_INTERACCION, TASA_CONVERSION."
+          }
+        },
+        {
+          "name": "Historial de resultados",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/negocios/{{negocioId}}/historial",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "negocios",
+                "{{negocioId}}",
+                "historial"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Periodo inválido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/negocios/{{negocioId}}/estadisticas?desde=2026-12-31&hasta=2026-12-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "negocios",
+                "{{negocioId}}",
+                "estadisticas"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "2026-12-31"
+                },
+                {
+                  "key": "hasta",
+                  "value": "2026-12-01"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Criterio inválido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/negocios/{{negocioId}}/comparacion?criterio=CUALQUIERA",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "negocios",
+                "{{negocioId}}",
+                "comparacion"
+              ],
+              "query": [
+                {
+                  "key": "criterio",
+                  "value": "CUALQUIERA"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Estadísticas de negocio inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/negocios/999999/estadisticas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "negocios",
+                "999999",
+                "estadisticas"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Eliminar (en orden por las llaves foráneas)",
       "item": [
         {
           "name": "Eliminar negocio con dependientes (409)",
