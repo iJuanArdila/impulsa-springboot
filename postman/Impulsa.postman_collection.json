@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Impulsa API",
-    "description": "Colección completa de la API Impulsa (Spring Boot). Ejecutar con la app corriendo en {{baseUrl}}. Se puede correr entera con el Collection Runner: cada petición guarda los ids que usan las siguientes.",
+    "description": "Colección completa de la API Impulsa (Spring Boot). Ejecutar con la app corriendo en {{baseUrl}}. Se puede correr entera con el Collection Runner: cada petición guarda los ids que usan las siguientes. Todas las peticiones envían el encabezado X-Usuario-Id con el usuario registrado (script de la colección).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -158,7 +158,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));"
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"usuarioId\", pm.response.json().id);"
                 ]
               }
             }
@@ -417,6 +418,45 @@
                 "negocios"
               ]
             }
+          }
+        },
+        {
+          "name": "Listar negocios sin sesión (401)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.headers.remove(\"X-Usuario-Id\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/negocios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "negocios"
+              ]
+            },
+            "description": "Sin el encabezado X-Usuario-Id la API no sabe de quién son los datos y responde 401."
           }
         },
         {
@@ -1857,6 +1897,22 @@
     {
       "key": "metricaId",
       "value": ""
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Simula la sesión del frontend: envía el usuario registrado/logueado en cada petición.",
+          "// El backend solo devuelve los negocios (y sus datos) de ese usuario.",
+          "const usuarioId = pm.collectionVariables.get(\"usuarioId\");",
+          "if (usuarioId) {",
+          "    pm.request.headers.upsert({ key: \"X-Usuario-Id\", value: usuarioId });",
+          "}"
+        ]
+      }
     }
   ]
 }

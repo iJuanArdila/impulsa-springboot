@@ -1,5 +1,6 @@
 package com.example.demo.controller;
 
+import com.example.demo.config.Sesion;
 import com.example.demo.dto.IdeaContenidoDTO;
 import com.example.demo.dto.ObjetivoMarketingDTO;
 import com.example.demo.entity.ObjetivoMarketing;
@@ -45,8 +46,9 @@ public class IdeaContenidoController {
     @GetMapping("/negocios/{id}/ideas")
     public ResponseEntity<List<IdeaContenidoDTO>> generarIdeas(
             @Parameter(description = "Id del negocio") @PathVariable Long id,
+            @RequestHeader(Sesion.USUARIO) Long usuarioId,
             @Parameter(description = "Objetivo de marketing") @RequestParam ObjetivoMarketing objetivo,
             @Parameter(description = "Id del producto, opcional") @RequestParam(required = false) Long productoId) {
-        return ResponseEntity.ok(ideaContenidoService.generarIdeas(id, productoId, objetivo));
+        return ResponseEntity.ok(ideaContenidoService.generarIdeas(id, usuarioId, productoId, objetivo));
     }
 }

@@ -1,12 +1,21 @@
 CREATE DATABASE impulsa;
 USE impulsa;
 
+CREATE TABLE usuario (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL
+);
+
 CREATE TABLE negocio (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     nombre VARCHAR(255) NOT NULL,
     categoria VARCHAR(255) NOT NULL,
     descripcion VARCHAR(1000),
-    datos_contacto VARCHAR(255)
+    datos_contacto VARCHAR(255),
+    usuario_id BIGINT NOT NULL,
+    CONSTRAINT fk_negocio_usuario FOREIGN KEY (usuario_id) REFERENCES usuario(id)
 );
 
 CREATE TABLE producto (
@@ -35,11 +44,4 @@ CREATE TABLE metrica (
     ventas INT NOT NULL CHECK (ventas >= 0),
     publicacion_id BIGINT NOT NULL,
     CONSTRAINT fk_metrica_publicacion FOREIGN KEY (publicacion_id) REFERENCES publicacion(id)
-);
-
-CREATE TABLE usuario (
-    id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    nombre VARCHAR(255) NOT NULL,
-    email VARCHAR(255) NOT NULL UNIQUE,
-    password VARCHAR(255) NOT NULL
 );

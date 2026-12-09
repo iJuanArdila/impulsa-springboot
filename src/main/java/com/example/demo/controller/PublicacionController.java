@@ -1,5 +1,6 @@
 package com.example.demo.controller;
 
+import com.example.demo.config.Sesion;
 import com.example.demo.dto.PublicacionRequestDTO;
 import com.example.demo.dto.PublicacionResponseDTO;
 import com.example.demo.service.PublicacionService;
@@ -27,8 +28,8 @@ public class PublicacionController {
     @Operation(summary = "Listar publicaciones", description = "Devuelve todas las publicaciones registradas.")
     @ApiResponse(responseCode = "200", description = "Lista de publicaciones")
     @GetMapping
-    public ResponseEntity<List<PublicacionResponseDTO>> listar() {
-        return ResponseEntity.ok(publicacionService.listar());
+    public ResponseEntity<List<PublicacionResponseDTO>> listar(@RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return ResponseEntity.ok(publicacionService.listar(usuarioId));
     }
 
     @Operation(summary = "Obtener una publicación por id")
@@ -37,8 +38,9 @@ public class PublicacionController {
             @ApiResponse(responseCode = "404", description = "Publicación no encontrada")
     })
     @GetMapping("/{id}")
-    public ResponseEntity<PublicacionResponseDTO> obtener(@Parameter(description = "Id de la publicación") @PathVariable Long id) {
-        return publicacionService.buscarPorId(id)
+    public ResponseEntity<PublicacionResponseDTO> obtener(@Parameter(description = "Id de la publicación") @PathVariable Long id,
+                                  @RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return publicacionService.buscarPorId(id, usuarioId)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -50,8 +52,9 @@ public class PublicacionController {
             @ApiResponse(responseCode = "404", description = "No existe el negocio indicado")
     })
     @PostMapping
-    public ResponseEntity<PublicacionResponseDTO> crear(@Valid @RequestBody PublicacionRequestDTO dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(publicacionService.crear(dto));
+    public ResponseEntity<PublicacionResponseDTO> crear(@Valid @RequestBody PublicacionRequestDTO dto,
+                                  @RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(publicacionService.crear(dto, usuarioId));
     }
 
     @Operation(summary = "Actualizar la publicación", description = "Reemplaza todos los datos de la publicación indicada.")
@@ -62,8 +65,9 @@ public class PublicacionController {
     })
     @PutMapping("/{id}")
     public ResponseEntity<PublicacionResponseDTO> actualizar(@Parameter(description = "Id de la publicación") @PathVariable Long id,
-                                                         @Valid @RequestBody PublicacionRequestDTO dto) {
-        return publicacionService.actualizar(id, dto)
+                                                         @Valid @RequestBody PublicacionRequestDTO dto,
+                                  @RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return publicacionService.actualizar(id, dto, usuarioId)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -75,8 +79,9 @@ public class PublicacionController {
             @ApiResponse(responseCode = "409", description = "Tiene registros dependientes y no se puede eliminar")
     })
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(@Parameter(description = "Id de la publicación") @PathVariable Long id) {
-        return publicacionService.eliminar(id)
+    public ResponseEntity<Void> eliminar(@Parameter(description = "Id de la publicación") @PathVariable Long id,
+                                  @RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return publicacionService.eliminar(id, usuarioId)
                 ? ResponseEntity.noContent().build()
                 : ResponseEntity.notFound().build();
     }

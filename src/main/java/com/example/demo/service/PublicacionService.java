@@ -21,33 +21,33 @@ public class PublicacionService {
     private final NegocioRepository negocioRepository;
 
     @Transactional(readOnly = true)
-    public List<PublicacionResponseDTO> listar() {
-        return publicacionRepository.findAll().stream().map(this::toResponse).toList();
+    public List<PublicacionResponseDTO> listar(Long usuarioId) {
+        return publicacionRepository.findByNegocioUsuarioId(usuarioId).stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
-    public Optional<PublicacionResponseDTO> buscarPorId(Long id) {
-        return publicacionRepository.findById(id).map(this::toResponse);
+    public Optional<PublicacionResponseDTO> buscarPorId(Long id, Long usuarioId) {
+        return publicacionRepository.findByIdAndNegocioUsuarioId(id, usuarioId).map(this::toResponse);
     }
 
     @Transactional
-    public PublicacionResponseDTO crear(PublicacionRequestDTO dto) {
+    public PublicacionResponseDTO crear(PublicacionRequestDTO dto, Long usuarioId) {
         Publicacion publicacion = new Publicacion();
-        aplicar(publicacion, dto);
+        aplicar(publicacion, dto, usuarioId);
         return toResponse(publicacionRepository.save(publicacion));
     }
 
     @Transactional
-    public Optional<PublicacionResponseDTO> actualizar(Long id, PublicacionRequestDTO dto) {
-        return publicacionRepository.findById(id).map(publicacion -> {
-            aplicar(publicacion, dto);
+    public Optional<PublicacionResponseDTO> actualizar(Long id, PublicacionRequestDTO dto, Long usuarioId) {
+        return publicacionRepository.findByIdAndNegocioUsuarioId(id, usuarioId).map(publicacion -> {
+            aplicar(publicacion, dto, usuarioId);
             return toResponse(publicacionRepository.save(publicacion));
         });
     }
 
     @Transactional
-    public boolean eliminar(Long id) {
-        if (!publicacionRepository.existsById(id)) {
+    public boolean eliminar(Long id, Long usuarioId) {
+        if (publicacionRepository.findByIdAndNegocioUsuarioId(id, usuarioId).isEmpty()) {
             return false;
         }
         publicacionRepository.deleteById(id);
@@ -55,12 +55,13 @@ public class PublicacionService {
         return true;
     }
 
-    private void aplicar(Publicacion publicacion, PublicacionRequestDTO dto) {
+    // El negocio o la publicación indicados deben ser del usuario; si no, responde 404 como si no existieran
+    private void aplicar(Publicacion publicacion, PublicacionRequestDTO dto, Long usuarioId) {
         publicacion.setFechaPrevista(dto.fechaPrevista());
         publicacion.setFormato(dto.formato());
         publicacion.setObjetivo(dto.objetivo());
         publicacion.setEstado(dto.estado());
-        publicacion.setNegocio(negocioRepository.findById(dto.negocioId())
+        publicacion.setNegocio(negocioRepository.findByIdAndUsuarioId(dto.negocioId(), usuarioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Negocio", dto.negocioId())));
     }
 

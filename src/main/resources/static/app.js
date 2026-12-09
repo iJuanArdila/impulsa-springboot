@@ -90,14 +90,15 @@ function el(tag, props = {}, ...hijos) {
     return nodo;
 }
 
-// Llama a la API y convierte las respuestas de error del GlobalExceptionHandler en un mensaje legible
+// Llama a la API y convierte las respuestas de error del GlobalExceptionHandler en un mensaje legible.
+// Con sesión iniciada envía X-Usuario-Id: el backend solo devuelve los negocios de ese usuario.
 async function api(ruta, opciones = {}) {
+    const headers = { "Content-Type": "application/json" };
+    const usuario = usuarioSesion();
+    if (usuario) headers["X-Usuario-Id"] = usuario.id;
     let resp;
     try {
-        resp = await fetch(API + ruta, {
-            headers: { "Content-Type": "application/json" },
-            ...opciones,
-        });
+        resp = await fetch(API + ruta, { headers, ...opciones });
     } catch {
         throw new Error("No se pudo conectar con el backend. ¿Está corriendo Spring Boot en localhost:8080?");
     }
@@ -132,6 +133,7 @@ function iniciarSesion(usuario) {
 
 function cerrarSesion() {
     try { sessionStorage.removeItem("usuario"); } catch { /* sin almacenamiento */ }
+    cacheRefs = {}; // que el siguiente usuario no vea las listas del anterior
     $("#vista-panel").classList.add("oculto");
     $("#vista-acceso").classList.remove("oculto");
 }

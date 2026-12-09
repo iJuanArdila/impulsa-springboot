@@ -1,5 +1,6 @@
 package com.example.demo.controller;
 
+import com.example.demo.config.Sesion;
 import com.example.demo.dto.ProductoRequestDTO;
 import com.example.demo.dto.ProductoResponseDTO;
 import com.example.demo.service.ProductoService;
@@ -27,8 +28,8 @@ public class ProductoController {
     @Operation(summary = "Listar productos", description = "Devuelve todos los productos registrados.")
     @ApiResponse(responseCode = "200", description = "Lista de productos")
     @GetMapping
-    public ResponseEntity<List<ProductoResponseDTO>> listar() {
-        return ResponseEntity.ok(productoService.listar());
+    public ResponseEntity<List<ProductoResponseDTO>> listar(@RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return ResponseEntity.ok(productoService.listar(usuarioId));
     }
 
     @Operation(summary = "Obtener un producto por id")
@@ -37,8 +38,9 @@ public class ProductoController {
             @ApiResponse(responseCode = "404", description = "Producto no encontrado")
     })
     @GetMapping("/{id}")
-    public ResponseEntity<ProductoResponseDTO> obtener(@Parameter(description = "Id del producto") @PathVariable Long id) {
-        return productoService.buscarPorId(id)
+    public ResponseEntity<ProductoResponseDTO> obtener(@Parameter(description = "Id del producto") @PathVariable Long id,
+                                  @RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return productoService.buscarPorId(id, usuarioId)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -50,8 +52,9 @@ public class ProductoController {
             @ApiResponse(responseCode = "404", description = "No existe el negocio indicado")
     })
     @PostMapping
-    public ResponseEntity<ProductoResponseDTO> crear(@Valid @RequestBody ProductoRequestDTO dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(productoService.crear(dto));
+    public ResponseEntity<ProductoResponseDTO> crear(@Valid @RequestBody ProductoRequestDTO dto,
+                                  @RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(productoService.crear(dto, usuarioId));
     }
 
     @Operation(summary = "Actualizar el producto", description = "Reemplaza todos los datos del producto indicado.")
@@ -62,8 +65,9 @@ public class ProductoController {
     })
     @PutMapping("/{id}")
     public ResponseEntity<ProductoResponseDTO> actualizar(@Parameter(description = "Id del producto") @PathVariable Long id,
-                                                         @Valid @RequestBody ProductoRequestDTO dto) {
-        return productoService.actualizar(id, dto)
+                                                         @Valid @RequestBody ProductoRequestDTO dto,
+                                  @RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return productoService.actualizar(id, dto, usuarioId)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -74,8 +78,9 @@ public class ProductoController {
             @ApiResponse(responseCode = "404", description = "Producto no encontrado")
     })
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(@Parameter(description = "Id del producto") @PathVariable Long id) {
-        return productoService.eliminar(id)
+    public ResponseEntity<Void> eliminar(@Parameter(description = "Id del producto") @PathVariable Long id,
+                                  @RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return productoService.eliminar(id, usuarioId)
                 ? ResponseEntity.noContent().build()
                 : ResponseEntity.notFound().build();
     }

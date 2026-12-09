@@ -21,43 +21,44 @@ public class ProductoService {
     private final NegocioRepository negocioRepository;
 
     @Transactional(readOnly = true)
-    public List<ProductoResponseDTO> listar() {
-        return productoRepository.findAll().stream().map(this::toResponse).toList();
+    public List<ProductoResponseDTO> listar(Long usuarioId) {
+        return productoRepository.findByNegocioUsuarioId(usuarioId).stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
-    public Optional<ProductoResponseDTO> buscarPorId(Long id) {
-        return productoRepository.findById(id).map(this::toResponse);
+    public Optional<ProductoResponseDTO> buscarPorId(Long id, Long usuarioId) {
+        return productoRepository.findByIdAndNegocioUsuarioId(id, usuarioId).map(this::toResponse);
     }
 
     @Transactional
-    public ProductoResponseDTO crear(ProductoRequestDTO dto) {
+    public ProductoResponseDTO crear(ProductoRequestDTO dto, Long usuarioId) {
         Producto producto = new Producto();
-        aplicar(producto, dto);
+        aplicar(producto, dto, usuarioId);
         return toResponse(productoRepository.save(producto));
     }
 
     @Transactional
-    public Optional<ProductoResponseDTO> actualizar(Long id, ProductoRequestDTO dto) {
-        return productoRepository.findById(id).map(producto -> {
-            aplicar(producto, dto);
+    public Optional<ProductoResponseDTO> actualizar(Long id, ProductoRequestDTO dto, Long usuarioId) {
+        return productoRepository.findByIdAndNegocioUsuarioId(id, usuarioId).map(producto -> {
+            aplicar(producto, dto, usuarioId);
             return toResponse(productoRepository.save(producto));
         });
     }
 
     @Transactional
-    public boolean eliminar(Long id) {
-        if (!productoRepository.existsById(id)) {
+    public boolean eliminar(Long id, Long usuarioId) {
+        if (productoRepository.findByIdAndNegocioUsuarioId(id, usuarioId).isEmpty()) {
             return false;
         }
         productoRepository.deleteById(id);
         return true;
     }
 
-    private void aplicar(Producto producto, ProductoRequestDTO dto) {
+    // El negocio o la publicación indicados deben ser del usuario; si no, responde 404 como si no existieran
+    private void aplicar(Producto producto, ProductoRequestDTO dto, Long usuarioId) {
         producto.setNombre(dto.nombre());
         producto.setDescripcion(dto.descripcion());
-        producto.setNegocio(negocioRepository.findById(dto.negocioId())
+        producto.setNegocio(negocioRepository.findByIdAndUsuarioId(dto.negocioId(), usuarioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Negocio", dto.negocioId())));
     }
 

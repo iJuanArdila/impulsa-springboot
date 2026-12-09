@@ -1,5 +1,6 @@
 package com.example.demo.controller;
 
+import com.example.demo.config.Sesion;
 import com.example.demo.dto.MetricaRequestDTO;
 import com.example.demo.dto.MetricaResponseDTO;
 import com.example.demo.service.MetricaService;
@@ -27,8 +28,8 @@ public class MetricaController {
     @Operation(summary = "Listar métricas", description = "Devuelve todas las métricas registradas.")
     @ApiResponse(responseCode = "200", description = "Lista de métricas")
     @GetMapping
-    public ResponseEntity<List<MetricaResponseDTO>> listar() {
-        return ResponseEntity.ok(metricaService.listar());
+    public ResponseEntity<List<MetricaResponseDTO>> listar(@RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return ResponseEntity.ok(metricaService.listar(usuarioId));
     }
 
     @Operation(summary = "Obtener una métrica por id")
@@ -37,8 +38,9 @@ public class MetricaController {
             @ApiResponse(responseCode = "404", description = "Métrica no encontrada")
     })
     @GetMapping("/{id}")
-    public ResponseEntity<MetricaResponseDTO> obtener(@Parameter(description = "Id de la métrica") @PathVariable Long id) {
-        return metricaService.buscarPorId(id)
+    public ResponseEntity<MetricaResponseDTO> obtener(@Parameter(description = "Id de la métrica") @PathVariable Long id,
+                                  @RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return metricaService.buscarPorId(id, usuarioId)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -50,8 +52,9 @@ public class MetricaController {
             @ApiResponse(responseCode = "404", description = "No existe la publicación indicadoa")
     })
     @PostMapping
-    public ResponseEntity<MetricaResponseDTO> crear(@Valid @RequestBody MetricaRequestDTO dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(metricaService.crear(dto));
+    public ResponseEntity<MetricaResponseDTO> crear(@Valid @RequestBody MetricaRequestDTO dto,
+                                  @RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(metricaService.crear(dto, usuarioId));
     }
 
     @Operation(summary = "Actualizar la métrica", description = "Reemplaza todos los datos de la métrica indicada.")
@@ -62,8 +65,9 @@ public class MetricaController {
     })
     @PutMapping("/{id}")
     public ResponseEntity<MetricaResponseDTO> actualizar(@Parameter(description = "Id de la métrica") @PathVariable Long id,
-                                                         @Valid @RequestBody MetricaRequestDTO dto) {
-        return metricaService.actualizar(id, dto)
+                                                         @Valid @RequestBody MetricaRequestDTO dto,
+                                  @RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return metricaService.actualizar(id, dto, usuarioId)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -74,8 +78,9 @@ public class MetricaController {
             @ApiResponse(responseCode = "404", description = "Métrica no encontrada")
     })
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(@Parameter(description = "Id de la métrica") @PathVariable Long id) {
-        return metricaService.eliminar(id)
+    public ResponseEntity<Void> eliminar(@Parameter(description = "Id de la métrica") @PathVariable Long id,
+                                  @RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return metricaService.eliminar(id, usuarioId)
                 ? ResponseEntity.noContent().build()
                 : ResponseEntity.notFound().build();
     }

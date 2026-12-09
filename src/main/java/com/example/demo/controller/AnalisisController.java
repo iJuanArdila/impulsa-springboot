@@ -1,5 +1,6 @@
 package com.example.demo.controller;
 
+import com.example.demo.config.Sesion;
 import com.example.demo.dto.AnalisisPublicacionDTO;
 import com.example.demo.dto.CriterioComparacion;
 import com.example.demo.dto.EstadisticasNegocioDTO;
@@ -34,8 +35,9 @@ public class AnalisisController {
     })
     @GetMapping("/publicaciones/{id}/analisis")
     public ResponseEntity<AnalisisPublicacionDTO> analizarPublicacion(
-            @Parameter(description = "Id de la publicación") @PathVariable Long id) {
-        return analisisService.analizarPublicacion(id)
+            @Parameter(description = "Id de la publicación") @PathVariable Long id,
+            @RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return analisisService.analizarPublicacion(id, usuarioId)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -51,11 +53,12 @@ public class AnalisisController {
     @GetMapping("/negocios/{id}/estadisticas")
     public ResponseEntity<EstadisticasNegocioDTO> estadisticas(
             @Parameter(description = "Id del negocio") @PathVariable Long id,
+            @RequestHeader(Sesion.USUARIO) Long usuarioId,
             @Parameter(description = "Desde (yyyy-MM-dd), opcional") @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
             @Parameter(description = "Hasta (yyyy-MM-dd), opcional") @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
-        return ResponseEntity.ok(analisisService.estadisticas(id, desde, hasta));
+        return ResponseEntity.ok(analisisService.estadisticas(id, usuarioId, desde, hasta));
     }
 
     @Operation(summary = "Comparar publicaciones",
@@ -68,13 +71,14 @@ public class AnalisisController {
     @GetMapping("/negocios/{id}/comparacion")
     public ResponseEntity<List<AnalisisPublicacionDTO>> comparar(
             @Parameter(description = "Id del negocio") @PathVariable Long id,
+            @RequestHeader(Sesion.USUARIO) Long usuarioId,
             @Parameter(description = "Métrica para ordenar") @RequestParam(defaultValue = "TASA_INTERACCION")
             CriterioComparacion criterio,
             @Parameter(description = "Desde (yyyy-MM-dd), opcional") @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
             @Parameter(description = "Hasta (yyyy-MM-dd), opcional") @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
-        return ResponseEntity.ok(analisisService.comparar(id, criterio, desde, hasta));
+        return ResponseEntity.ok(analisisService.comparar(id, usuarioId, criterio, desde, hasta));
     }
 
     @Operation(summary = "Historial de resultados",
@@ -87,10 +91,11 @@ public class AnalisisController {
     @GetMapping("/negocios/{id}/historial")
     public ResponseEntity<List<AnalisisPublicacionDTO>> historial(
             @Parameter(description = "Id del negocio") @PathVariable Long id,
+            @RequestHeader(Sesion.USUARIO) Long usuarioId,
             @Parameter(description = "Desde (yyyy-MM-dd), opcional") @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
             @Parameter(description = "Hasta (yyyy-MM-dd), opcional") @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
-        return ResponseEntity.ok(analisisService.historial(id, desde, hasta));
+        return ResponseEntity.ok(analisisService.historial(id, usuarioId, desde, hasta));
     }
 }

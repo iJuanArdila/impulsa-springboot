@@ -72,8 +72,8 @@ public class AnalisisService {
 
     // RF11: análisis y recomendaciones de una publicación, comparada con el resto del negocio
     @Transactional(readOnly = true)
-    public Optional<AnalisisPublicacionDTO> analizarPublicacion(Long publicacionId) {
-        return publicacionRepository.findById(publicacionId).map(publicacion -> {
+    public Optional<AnalisisPublicacionDTO> analizarPublicacion(Long publicacionId, Long usuarioId) {
+        return publicacionRepository.findByIdAndNegocioUsuarioId(publicacionId, usuarioId).map(publicacion -> {
             List<Datos> delNegocio = cargar(publicacion.getNegocio().getId(), null, null);
             Datos datos = delNegocio.stream()
                     .filter(d -> d.publicacion().getId().equals(publicacionId))
@@ -84,8 +84,8 @@ public class AnalisisService {
 
     // RF09 + RF11: resumen del negocio en un periodo y recomendaciones generales
     @Transactional(readOnly = true)
-    public EstadisticasNegocioDTO estadisticas(Long negocioId, LocalDate desde, LocalDate hasta) {
-        Negocio negocio = buscarNegocio(negocioId);
+    public EstadisticasNegocioDTO estadisticas(Long negocioId, Long usuarioId, LocalDate desde, LocalDate hasta) {
+        Negocio negocio = buscarNegocio(negocioId, usuarioId);
         List<Datos> todas = cargar(negocioId, desde, hasta);
         List<Datos> conMetricas = todas.stream().filter(Datos::tieneMetricas).toList();
 
@@ -108,9 +108,9 @@ public class AnalisisService {
 
     // RF10: publicaciones con métricas ordenadas de mejor a peor según el criterio elegido
     @Transactional(readOnly = true)
-    public List<AnalisisPublicacionDTO> comparar(Long negocioId, CriterioComparacion criterio,
+    public List<AnalisisPublicacionDTO> comparar(Long negocioId, Long usuarioId, CriterioComparacion criterio,
                                                  LocalDate desde, LocalDate hasta) {
-        buscarNegocio(negocioId);
+        buscarNegocio(negocioId, usuarioId);
         List<Datos> todas = cargar(negocioId, desde, hasta);
         return todas.stream()
                 .filter(Datos::tieneMetricas)
@@ -122,16 +122,17 @@ public class AnalisisService {
 
     // RF12: historial de publicaciones (más recientes primero) con sus métricas y recomendaciones
     @Transactional(readOnly = true)
-    public List<AnalisisPublicacionDTO> historial(Long negocioId, LocalDate desde, LocalDate hasta) {
-        buscarNegocio(negocioId);
+    public List<AnalisisPublicacionDTO> historial(Long negocioId, Long usuarioId, LocalDate desde, LocalDate hasta) {
+        buscarNegocio(negocioId, usuarioId);
         List<Datos> todas = cargar(negocioId, desde, hasta);
         return todas.stream().map(d -> analizar(d, todas)).toList();
     }
 
     // ================= Carga de datos =================
 
-    private Negocio buscarNegocio(Long negocioId) {
-        return negocioRepository.findById(negocioId)
+    // Un negocio de otro usuario responde 404, igual que uno que no existe
+    private Negocio buscarNegocio(Long negocioId, Long usuarioId) {
+        return negocioRepository.findByIdAndUsuarioId(negocioId, usuarioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Negocio", negocioId));
     }
 

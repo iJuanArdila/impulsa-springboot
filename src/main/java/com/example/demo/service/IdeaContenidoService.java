@@ -81,8 +81,8 @@ public class IdeaContenidoService {
 
     // El producto es opcional: sin producto, las ideas hablan de los productos del negocio en general
     @Transactional(readOnly = true)
-    public List<IdeaContenidoDTO> generarIdeas(Long negocioId, Long productoId, ObjetivoMarketing objetivo) {
-        Negocio negocio = negocioRepository.findById(negocioId)
+    public List<IdeaContenidoDTO> generarIdeas(Long negocioId, Long usuarioId, Long productoId, ObjetivoMarketing objetivo) {
+        Negocio negocio = negocioRepository.findByIdAndUsuarioId(negocioId, usuarioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Negocio", negocioId));
 
         Producto producto = null;

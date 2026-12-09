@@ -104,15 +104,14 @@ BASE DE DATOS (negocio, producto, publicacion, metrica, usuario)
 El esquema se crea a mano con `schema.sql`; Hibernate no modifica las tablas (`spring.jpa.hibernate.ddl-auto=none`).
 
 ```
-negocio 1 ──< producto
-negocio 1 ──< publicacion 1 ──< metrica
-usuario (independiente)
+usuario 1 ──< negocio 1 ──< producto
+              negocio 1 ──< publicacion 1 ──< metrica
 ```
 
-- **Llaves foráneas con nombre** (`fk_producto_negocio`, `fk_publicacion_negocio`, `fk_metrica_publicacion`): no puede existir un producto sin negocio, ni borrarse un negocio que todavía tenga productos o publicaciones (la API responde **409**).
+- **Llaves foráneas con nombre** (`fk_negocio_usuario`, `fk_producto_negocio`, `fk_publicacion_negocio`, `fk_metrica_publicacion`): no puede existir un negocio sin dueño ni un producto sin negocio, ni borrarse un negocio que todavía tenga productos o publicaciones (la API responde **409**).
 - **`CHECK (... >= 0)`** en las métricas: la base de datos rechaza valores negativos aunque alguien se salte la API.
 - **`ENUM('BORRADOR','PROGRAMADA','PUBLICADA')`** en el estado de la publicación y **`ENUM`** con los 4 objetivos de marketing en su objetivo (RF04).
-- **Migraciones:** `schema.sql` crea la base desde cero. Si la base se creó antes de un cambio, se aplica el script correspondiente de `src/main/resources/migraciones/` (por ejemplo, `01_objetivos_fijos.sql` convierte los objetivos de texto libre al objetivo más parecido).
+- **Migraciones:** `schema.sql` crea la base desde cero. Si la base se creó antes de un cambio, se aplica el script correspondiente de `src/main/resources/migraciones/` (por ejemplo, `01_objetivos_fijos.sql` convierte los objetivos de texto libre al objetivo más parecido y `02_negocio_con_duenio.sql` asigna los negocios existentes al primer usuario registrado).
 - **`email UNIQUE`** en usuario.
 - **Columnas en snake_case** (`datos_contacto`, `negocio_id`): es la convención con la que Hibernate convierte los atributos camelCase (`datosContacto`), así que no hace falta `@Column(name = ...)`.
 
@@ -239,6 +238,8 @@ Por qué usar DTOs en vez de devolver las entidades:
 | `MissingServletRequestParameterException` | 400 | Falta un parámetro obligatorio de la URL (por ejemplo, `objetivo`) |
 | `UserNotFoundException` | 404 | Login con un email que no está registrado |
 | `InvalidCredentialsException` | 401 | Login con contraseña incorrecta |
+| `MissingRequestHeaderException` | 401 | Petición sin el encabezado `X-Usuario-Id` (sin sesión) |
+| `SesionInvalidaException` | 401 | Crear un negocio con un `X-Usuario-Id` que no existe |
 | `EmailAlreadyExistsException` | 409 | Registro con un email ya usado |
 | `DataIntegrityViolationException` | 409 | Borrar algo que tiene dependientes |
 
@@ -256,6 +257,19 @@ Ejemplo: si se crea un producto sin nombre y sin negocio, la respuesta es
 | POST | `/api/v1/usuarios/login` | Iniciar sesión (200; 401 si la contraseña es incorrecta; 404 si el usuario no existe) |
 | GET | `/api/v1/usuarios` | Listar usuarios (sin contraseña) |
 | GET | `/api/v1/usuarios/{id}` | Consultar un usuario |
+
+### Cada usuario solo ve sus negocios
+
+Cada negocio tiene dueño (`negocio.usuario_id`). La API no emite tokens: después del login, el frontend envía en **todas** las peticiones el encabezado `X-Usuario-Id` con el id del usuario (la constante está en `config/Sesion`).
+
+1. El controlador lee el encabezado con `@RequestHeader(Sesion.USUARIO) Long usuarioId` y se lo pasa al servicio.
+2. El servicio consulta con métodos del repositorio que filtran por dueño, por ejemplo `findByIdAndUsuarioId` o, para productos, `findByIdAndNegocioUsuarioId` (Spring Data recorre `producto → negocio → usuario`).
+3. Si el registro es de otro usuario, la consulta no lo encuentra y la API responde **404**, igual que si no existiera; así no revela qué ids usan los demás. También responde 404 si se intenta crear un producto o publicación en un negocio ajeno.
+4. Sin el encabezado responde **401**.
+
+`ApiHttpTest.cadaUsuarioSoloVeSusNegocios` lo comprueba con dos usuarios.
+
+**Limitación:** el encabezado lo puede escribir cualquiera (por ejemplo, desde Postman), así que separa los datos de cada usuario en la aplicación, pero no es una autenticación real. El siguiente paso es Spring Security con JWT: el login devolvería un token firmado y el servidor sacaría el usuario de ese token en vez de confiar en el encabezado.
 
 ### Cómo se guarda la contraseña
 
@@ -365,10 +379,10 @@ Swagger implementa la especificación **OpenAPI 3**: genera la documentación a 
 
 Importar `postman/Impulsa.postman_collection.json`. La variable `baseUrl` ya viene configurada como `http://localhost:8080`.
 
-Tiene 48 peticiones en el orden recomendado:
+Tiene 49 peticiones en el orden recomendado. Un script de la colección agrega a cada petición el encabezado `X-Usuario-Id` con el usuario registrado (o el del login):
 
 1. **Usuarios:** registro, email repetido (409), datos inválidos (400), login correcto, contraseña incorrecta (401), usuario inexistente (404), listar y consultar.
-2. **Negocios:** CRUD y errores.
+2. **Negocios:** CRUD, errores y el 401 sin sesión.
 3. **Productos:** usan el `negocioId` creado.
 4. **Publicaciones:** estado `BORRADOR`, `PROGRAMADA` o `PUBLICADA`, y uno de los 4 objetivos de marketing.
 5. **Métricas:** usan el `publicacionId` creado.
@@ -392,7 +406,7 @@ Si el `index.html` se abre desde otro servidor local (el navegador integrado de 
 - Lista de usuarios registrados (sin contraseñas).
 - Muestra los mensajes de error que devuelve el `GlobalExceptionHandler`.
 
-La API no emite tokens: el frontend solo recuerda qué usuario inició sesión (`sessionStorage`) y los endpoints de la API no están protegidos. Proteger las rutas con Spring Security y JWT es la siguiente mejora natural.
+El frontend recuerda qué usuario inició sesión (`sessionStorage`) y envía su id en el encabezado `X-Usuario-Id`, así que cada usuario solo ve sus negocios (ver [sección 6](#6-registro-login-y-contraseñas)). No es una autenticación con tokens: proteger las rutas con Spring Security y JWT es la siguiente mejora natural.
 
 ## 12. Decisiones de diseño y preguntas frecuentes
 

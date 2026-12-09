@@ -1,5 +1,6 @@
 package com.example.demo.controller;
 
+import com.example.demo.config.Sesion;
 import com.example.demo.dto.NegocioRequestDTO;
 import com.example.demo.dto.NegocioResponseDTO;
 import com.example.demo.service.NegocioService;
@@ -27,8 +28,8 @@ public class NegocioController {
     @Operation(summary = "Listar negocios", description = "Devuelve todos los negocios registrados.")
     @ApiResponse(responseCode = "200", description = "Lista de negocios")
     @GetMapping
-    public ResponseEntity<List<NegocioResponseDTO>> listar() {
-        return ResponseEntity.ok(negocioService.listar());
+    public ResponseEntity<List<NegocioResponseDTO>> listar(@RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return ResponseEntity.ok(negocioService.listar(usuarioId));
     }
 
     @Operation(summary = "Obtener un negocio por id")
@@ -37,8 +38,9 @@ public class NegocioController {
             @ApiResponse(responseCode = "404", description = "Negocio no encontrado")
     })
     @GetMapping("/{id}")
-    public ResponseEntity<NegocioResponseDTO> obtener(@Parameter(description = "Id del negocio") @PathVariable Long id) {
-        return negocioService.buscarPorId(id)
+    public ResponseEntity<NegocioResponseDTO> obtener(@Parameter(description = "Id del negocio") @PathVariable Long id,
+                                  @RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return negocioService.buscarPorId(id, usuarioId)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -49,8 +51,9 @@ public class NegocioController {
             @ApiResponse(responseCode = "400", description = "Datos inválidos")
     })
     @PostMapping
-    public ResponseEntity<NegocioResponseDTO> crear(@Valid @RequestBody NegocioRequestDTO dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(negocioService.crear(dto));
+    public ResponseEntity<NegocioResponseDTO> crear(@Valid @RequestBody NegocioRequestDTO dto,
+                                  @RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(negocioService.crear(dto, usuarioId));
     }
 
     @Operation(summary = "Actualizar el negocio", description = "Reemplaza todos los datos del negocio indicado.")
@@ -61,8 +64,9 @@ public class NegocioController {
     })
     @PutMapping("/{id}")
     public ResponseEntity<NegocioResponseDTO> actualizar(@Parameter(description = "Id del negocio") @PathVariable Long id,
-                                                         @Valid @RequestBody NegocioRequestDTO dto) {
-        return negocioService.actualizar(id, dto)
+                                                         @Valid @RequestBody NegocioRequestDTO dto,
+                                  @RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return negocioService.actualizar(id, dto, usuarioId)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -74,8 +78,9 @@ public class NegocioController {
             @ApiResponse(responseCode = "409", description = "Tiene registros dependientes y no se puede eliminar")
     })
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(@Parameter(description = "Id del negocio") @PathVariable Long id) {
-        return negocioService.eliminar(id)
+    public ResponseEntity<Void> eliminar(@Parameter(description = "Id del negocio") @PathVariable Long id,
+                                  @RequestHeader(Sesion.USUARIO) Long usuarioId) {
+        return negocioService.eliminar(id, usuarioId)
                 ? ResponseEntity.noContent().build()
                 : ResponseEntity.notFound().build();
     }

@@ -9,6 +9,7 @@ import com.example.demo.exception.ResourceNotFoundException;
 import com.example.demo.repository.MetricaRepository;
 import com.example.demo.repository.NegocioRepository;
 import com.example.demo.repository.PublicacionRepository;
+import com.example.demo.repository.UsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,7 +34,10 @@ class AnalisisServiceTest {
     private PublicacionRepository publicacionRepository;
     @Autowired
     private MetricaRepository metricaRepository;
+    @Autowired
+    private UsuarioRepository usuarioRepository;
 
+    private Usuario duenio;
     private Negocio negocio;
     private Publicacion reel;      // lunes: buena interacción y buena conversión
     private Publicacion post;      // miércoles: interacción baja y sin ventas
@@ -41,7 +45,9 @@ class AnalisisServiceTest {
 
     @BeforeEach
     void datos() {
+        duenio = usuario("duenio@test.com");
         negocio = new Negocio();
+        negocio.setUsuario(duenio);
         negocio.setNombre("Café Central");
         negocio.setCategoria("Cafetería");
         negocio = negocioRepository.save(negocio);
@@ -57,7 +63,7 @@ class AnalisisServiceTest {
 
     @Test
     void analizaUnaPublicacionConSuMedicionMasReciente() {
-        AnalisisPublicacionDTO a = analisisService.analizarPublicacion(reel.getId()).orElseThrow();
+        AnalisisPublicacionDTO a = analisisService.analizarPublicacion(reel.getId(), duenio.getId()).orElseThrow();
 
         assertEquals(2, a.mediciones());
         assertEquals(1000, a.alcance());
@@ -71,7 +77,7 @@ class AnalisisServiceTest {
 
     @Test
     void recomiendaMejorasCuandoLaPublicacionRindeMal() {
-        AnalisisPublicacionDTO a = analisisService.analizarPublicacion(post.getId()).orElseThrow();
+        AnalisisPublicacionDTO a = analisisService.analizarPublicacion(post.getId(), duenio.getId()).orElseThrow();
 
         assertEquals("BAJO", a.rendimiento());
         assertTrue(contiene(a.recomendaciones(), "Interacción baja"));
@@ -81,17 +87,19 @@ class AnalisisServiceTest {
 
     @Test
     void publicacionSinMetricasPideRegistrarlas() {
-        AnalisisPublicacionDTO a = analisisService.analizarPublicacion(borrador.getId()).orElseThrow();
+        AnalisisPublicacionDTO a = analisisService.analizarPublicacion(borrador.getId(), duenio.getId()).orElseThrow();
 
         assertEquals("SIN_DATOS", a.rendimiento());
         assertNull(a.tasaInteraccion());
         assertTrue(contiene(a.recomendaciones(), "Aún no está publicada"));
-        assertTrue(analisisService.analizarPublicacion(999_999L).isEmpty());
+        assertTrue(analisisService.analizarPublicacion(999_999L, duenio.getId()).isEmpty());
+        // Otro usuario no puede ver la publicación aunque conozca su id
+        assertTrue(analisisService.analizarPublicacion(reel.getId(), usuario("otro@test.com").getId()).isEmpty());
     }
 
     @Test
     void estadisticasDelNegocio() {
-        EstadisticasNegocioDTO e = analisisService.estadisticas(negocio.getId(), null, null);
+        EstadisticasNegocioDTO e = analisisService.estadisticas(negocio.getId(), duenio.getId(), null, null);
 
         assertEquals(3, e.publicaciones());
         assertEquals(2, e.publicacionesConMetricas());
@@ -110,28 +118,30 @@ class AnalisisServiceTest {
 
     @Test
     void filtraPorPeriodo() {
-        EstadisticasNegocioDTO e = analisisService.estadisticas(negocio.getId(),
+        EstadisticasNegocioDTO e = analisisService.estadisticas(negocio.getId(), duenio.getId(),
                 LocalDate.parse("2026-11-03"), LocalDate.parse("2026-11-30"));
 
         assertEquals(2, e.publicaciones()); // queda fuera el reel del 2 de noviembre
         assertEquals(1000, e.alcanceTotal());
-        assertThrows(PeriodoInvalidoException.class, () -> analisisService.estadisticas(negocio.getId(),
+        assertThrows(PeriodoInvalidoException.class, () -> analisisService.estadisticas(negocio.getId(), duenio.getId(),
                 LocalDate.parse("2026-12-01"), LocalDate.parse("2026-11-01")));
-        assertThrows(ResourceNotFoundException.class, () -> analisisService.estadisticas(999_999L, null, null));
+        assertThrows(ResourceNotFoundException.class, () -> analisisService.estadisticas(999_999L, duenio.getId(), null, null));
+        Long otro = usuario("otro@test.com").getId();
+        assertThrows(ResourceNotFoundException.class, () -> analisisService.estadisticas(negocio.getId(), otro, null, null));
     }
 
     @Test
     void comparaPublicacionesSegunElCriterio() {
-        List<AnalisisPublicacionDTO> ranking = analisisService.comparar(negocio.getId(), CriterioComparacion.VENTAS, null, null);
+        List<AnalisisPublicacionDTO> ranking = analisisService.comparar(negocio.getId(), duenio.getId(), CriterioComparacion.VENTAS, null, null);
 
         assertEquals(List.of(reel.getId(), post.getId()), ranking.stream().map(AnalisisPublicacionDTO::publicacionId).toList());
-        assertEquals(post.getId(), analisisService.comparar(negocio.getId(), CriterioComparacion.MENSAJES, null, null)
+        assertEquals(post.getId(), analisisService.comparar(negocio.getId(), duenio.getId(), CriterioComparacion.MENSAJES, null, null)
                 .get(1).publicacionId());
     }
 
     @Test
     void historialIncluyeTodasDesdeLaMasReciente() {
-        List<AnalisisPublicacionDTO> historial = analisisService.historial(negocio.getId(), null, null);
+        List<AnalisisPublicacionDTO> historial = analisisService.historial(negocio.getId(), duenio.getId(), null, null);
 
         assertEquals(List.of(borrador.getId(), post.getId(), reel.getId()),
                 historial.stream().map(AnalisisPublicacionDTO::publicacionId).toList());
@@ -159,5 +169,14 @@ class AnalisisServiceTest {
 
     private static boolean contiene(List<String> textos, String fragmento) {
         return textos.stream().anyMatch(t -> t.contains(fragmento));
+    }
+
+    // Dueño de los negocios de prueba
+    private Usuario usuario(String email) {
+        Usuario u = new Usuario();
+        u.setNombre("Dueño");
+        u.setEmail(email);
+        u.setPassword("hash");
+        return usuarioRepository.save(u);
     }
 }

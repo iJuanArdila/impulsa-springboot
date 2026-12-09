@@ -26,4 +26,9 @@ public class Negocio {
     private String descripcion;
 
     private String datosContacto;
+
+    // Dueño del negocio: cada usuario solo ve y modifica sus propios negocios
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "usuario_id", nullable = false)
+    private Usuario usuario;
 }

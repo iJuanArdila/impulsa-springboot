@@ -21,45 +21,46 @@ public class MetricaService {
     private final PublicacionRepository publicacionRepository;
 
     @Transactional(readOnly = true)
-    public List<MetricaResponseDTO> listar() {
-        return metricaRepository.findAll().stream().map(this::toResponse).toList();
+    public List<MetricaResponseDTO> listar(Long usuarioId) {
+        return metricaRepository.findByPublicacionNegocioUsuarioId(usuarioId).stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
-    public Optional<MetricaResponseDTO> buscarPorId(Long id) {
-        return metricaRepository.findById(id).map(this::toResponse);
+    public Optional<MetricaResponseDTO> buscarPorId(Long id, Long usuarioId) {
+        return metricaRepository.findByIdAndPublicacionNegocioUsuarioId(id, usuarioId).map(this::toResponse);
     }
 
     @Transactional
-    public MetricaResponseDTO crear(MetricaRequestDTO dto) {
+    public MetricaResponseDTO crear(MetricaRequestDTO dto, Long usuarioId) {
         Metrica metrica = new Metrica();
-        aplicar(metrica, dto);
+        aplicar(metrica, dto, usuarioId);
         return toResponse(metricaRepository.save(metrica));
     }
 
     @Transactional
-    public Optional<MetricaResponseDTO> actualizar(Long id, MetricaRequestDTO dto) {
-        return metricaRepository.findById(id).map(metrica -> {
-            aplicar(metrica, dto);
+    public Optional<MetricaResponseDTO> actualizar(Long id, MetricaRequestDTO dto, Long usuarioId) {
+        return metricaRepository.findByIdAndPublicacionNegocioUsuarioId(id, usuarioId).map(metrica -> {
+            aplicar(metrica, dto, usuarioId);
             return toResponse(metricaRepository.save(metrica));
         });
     }
 
     @Transactional
-    public boolean eliminar(Long id) {
-        if (!metricaRepository.existsById(id)) {
+    public boolean eliminar(Long id, Long usuarioId) {
+        if (metricaRepository.findByIdAndPublicacionNegocioUsuarioId(id, usuarioId).isEmpty()) {
             return false;
         }
         metricaRepository.deleteById(id);
         return true;
     }
 
-    private void aplicar(Metrica metrica, MetricaRequestDTO dto) {
+    // El negocio o la publicación indicados deben ser del usuario; si no, responde 404 como si no existieran
+    private void aplicar(Metrica metrica, MetricaRequestDTO dto, Long usuarioId) {
         metrica.setAlcance(dto.alcance());
         metrica.setInteracciones(dto.interacciones());
         metrica.setMensajesRecibidos(dto.mensajesRecibidos());
         metrica.setVentas(dto.ventas());
-        metrica.setPublicacion(publicacionRepository.findById(dto.publicacionId())
+        metrica.setPublicacion(publicacionRepository.findByIdAndNegocioUsuarioId(dto.publicacionId(), usuarioId)
                 .orElseThrow(() -> new ResourceNotFoundException("Publicacion", dto.publicacionId())));
     }
 

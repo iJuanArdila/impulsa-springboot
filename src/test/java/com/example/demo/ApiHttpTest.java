@@ -25,10 +25,34 @@ class ApiHttpTest {
         return http.send(HttpRequest.newBuilder(uri(path)).GET().build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    // Petición con sesión: envía el id del usuario como lo hace el frontend después del login
+    private HttpResponse<String> get(String path, String usuarioId) throws Exception {
+        return http.send(HttpRequest.newBuilder(uri(path)).header("X-Usuario-Id", usuarioId).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
     private HttpResponse<String> post(String path, String json) throws Exception {
         return http.send(HttpRequest.newBuilder(uri(path))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json)).build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> post(String path, String json, String usuarioId) throws Exception {
+        return http.send(HttpRequest.newBuilder(uri(path))
+                .header("Content-Type", "application/json")
+                .header("X-Usuario-Id", usuarioId)
+                .POST(HttpRequest.BodyPublishers.ofString(json)).build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    // Registra un usuario y devuelve su id (sacado del JSON de respuesta)
+    private String registrar(String email) throws Exception {
+        HttpResponse<String> r = post("/api/v1/usuarios", "{\"nombre\":\"Usuario\",\"email\":\"" + email + "\",\"password\":\"secreto123\"}");
+        assertEquals(201, r.statusCode());
+        return idDe(r.body());
+    }
+
+    private static String idDe(String json) {
+        return json.replaceAll("(?s).*?\"id\":(\\d+).*", "$1");
     }
 
     private URI uri(String path) {
@@ -71,15 +95,35 @@ class ApiHttpTest {
 
     @Test
     void registroLoginYCrudPorHttp() throws Exception {
-        assertEquals(201, post("/api/v1/usuarios", "{\"nombre\":\"Juan\",\"email\":\"juan@http.com\",\"password\":\"secreto123\"}").statusCode());
+        HttpResponse<String> registro = post("/api/v1/usuarios", "{\"nombre\":\"Juan\",\"email\":\"juan@http.com\",\"password\":\"secreto123\"}");
+        assertEquals(201, registro.statusCode());
+        String juan = idDe(registro.body());
         assertEquals(409, post("/api/v1/usuarios", "{\"nombre\":\"Juan\",\"email\":\"juan@http.com\",\"password\":\"secreto123\"}").statusCode());
         assertEquals(200, post("/api/v1/usuarios/login", "{\"email\":\"juan@http.com\",\"password\":\"secreto123\"}").statusCode());
         assertEquals(401, post("/api/v1/usuarios/login", "{\"email\":\"juan@http.com\",\"password\":\"mala\"}").statusCode());
         assertFalse(get("/api/v1/usuarios").body().contains("password"), "La API no debe exponer la contraseña");
 
-        HttpResponse<String> negocio = post("/api/v1/negocios", "{\"nombre\":\"Café\",\"categoria\":\"Comida\"}");
+        HttpResponse<String> negocio = post("/api/v1/negocios", "{\"nombre\":\"Café\",\"categoria\":\"Comida\"}", juan);
         assertEquals(201, negocio.statusCode());
-        assertEquals(400, post("/api/v1/productos", "{\"descripcion\":\"sin nombre\"}").statusCode());
-        assertEquals(404, post("/api/v1/productos", "{\"nombre\":\"Latte\",\"negocioId\":99999}").statusCode());
+        assertEquals(400, post("/api/v1/productos", "{\"descripcion\":\"sin nombre\"}", juan).statusCode());
+        assertEquals(404, post("/api/v1/productos", "{\"nombre\":\"Latte\",\"negocioId\":99999}", juan).statusCode());
+    }
+
+    @Test
+    void cadaUsuarioSoloVeSusNegocios() throws Exception {
+        String ana = registrar("ana@http.com");
+        String luis = registrar("luis@http.com");
+        String negocioDeAna = idDe(post("/api/v1/negocios", "{\"nombre\":\"Panadería de Ana\",\"categoria\":\"Panadería\"}", ana).body());
+
+        assertTrue(get("/api/v1/negocios", ana).body().contains("Panadería de Ana"));
+        assertFalse(get("/api/v1/negocios", luis).body().contains("Panadería de Ana"));
+        assertEquals(200, get("/api/v1/negocios/" + negocioDeAna, ana).statusCode());
+        assertEquals(404, get("/api/v1/negocios/" + negocioDeAna, luis).statusCode());
+        // Luis tampoco puede colgar productos en el negocio de Ana
+        assertEquals(404, post("/api/v1/productos", "{\"nombre\":\"Pan\",\"negocioId\":" + negocioDeAna + "}", luis).statusCode());
+
+        // Sin sesión, o con un usuario que no existe, responde 401
+        assertEquals(401, get("/api/v1/negocios").statusCode());
+        assertEquals(401, post("/api/v1/negocios", "{\"nombre\":\"X\",\"categoria\":\"Y\"}", "999999").statusCode());
     }
 }
