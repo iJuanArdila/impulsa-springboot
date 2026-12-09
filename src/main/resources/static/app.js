@@ -181,7 +181,10 @@ function entrarAlPanel(usuario) {
     const analisis = el("button", { textContent: "Análisis" });
     analisis.dataset.recurso = "analisis";
     analisis.addEventListener("click", abrirAnalisis);
-    menu.append(analisis);
+    const ideas = el("button", { textContent: "Ideas" });
+    ideas.dataset.recurso = "ideas";
+    ideas.addEventListener("click", abrirIdeas);
+    menu.append(analisis, ideas);
     abrirRecurso(recursoActual);
 }
 
@@ -193,6 +196,7 @@ async function abrirRecurso(clave) {
     recursoActual = clave;
     editandoId = null;
     $("#vista-analisis").classList.add("oculto");
+    $("#vista-ideas").classList.add("oculto");
     $("#vista-crud").classList.remove("oculto");
     marcarMenu(clave);
     mostrar("#mensaje-recurso", "");
@@ -390,6 +394,7 @@ function botonVer(publicacionId) {
 
 async function abrirAnalisis() {
     $("#vista-crud").classList.add("oculto");
+    $("#vista-ideas").classList.add("oculto");
     $("#vista-analisis").classList.remove("oculto");
     marcarMenu("analisis");
     mostrar("#mensaje-analisis", "");
@@ -533,6 +538,91 @@ async function verAnalisisPublicacion(publicacionId) {
 $("#an-analizar").addEventListener("click", analizarNegocio);
 $("#an-negocio").addEventListener("change", analizarNegocio);
 $("#an-criterio").addEventListener("change", pintarComparacion);
+
+// ---------- Ideas de contenido (RF07) ----------
+
+let productosIdeas = [];
+
+async function abrirIdeas() {
+    $("#vista-crud").classList.add("oculto");
+    $("#vista-analisis").classList.add("oculto");
+    $("#vista-ideas").classList.remove("oculto");
+    marcarMenu("ideas");
+    mostrar("#mensaje-ideas", "");
+
+    let negocios = [], objetivos = [];
+    try {
+        [negocios, productosIdeas, objetivos] = await Promise.all([api("/negocios"), api("/productos"), api("/objetivos")]);
+    } catch (err) {
+        mostrar("#mensaje-ideas", err.message, "error");
+        return;
+    }
+
+    const select = $("#id-negocio");
+    const anterior = select.value;
+    select.replaceChildren(...negocios.map(n => el("option", { value: n.id, textContent: n.nombre })));
+    if (negocios.some(n => String(n.id) === anterior)) select.value = anterior;
+
+    const objetivo = $("#id-objetivo");
+    const objetivoAnterior = objetivo.value;
+    objetivo.replaceChildren(...objetivos.map(o => el("option", { value: o.valor, textContent: o.descripcion })));
+    if (objetivoAnterior) objetivo.value = objetivoAnterior;
+
+    if (negocios.length === 0) {
+        $("#id-resultados").replaceChildren();
+        mostrar("#mensaje-ideas", "Primero registra un negocio (y, si quieres, sus productos).");
+        return;
+    }
+    pintarProductosIdeas();
+    await generarIdeas();
+}
+
+// Solo se muestran los productos del negocio elegido
+function pintarProductosIdeas() {
+    const negocioId = Number($("#id-negocio").value);
+    const propios = productosIdeas.filter(p => p.negocioId === negocioId);
+    $("#id-producto").replaceChildren(
+        el("option", { value: "", textContent: "Todos los productos" }),
+        ...propios.map(p => el("option", { value: p.id, textContent: p.nombre })));
+}
+
+async function generarIdeas() {
+    const params = new URLSearchParams({ objetivo: $("#id-objetivo").value });
+    if ($("#id-producto").value) params.set("productoId", $("#id-producto").value);
+    try {
+        const ideas = await api(`/negocios/${$("#id-negocio").value}/ideas?${params}`);
+        mostrar("#mensaje-ideas", "");
+        $("#id-resultados").replaceChildren(...ideas.map(tarjetaIdea));
+    } catch (err) {
+        $("#id-resultados").replaceChildren();
+        mostrar("#mensaje-ideas", err.message, "error");
+    }
+}
+
+function tarjetaIdea(idea) {
+    const hashtags = idea.hashtags.join(" ");
+    const copiar = el("button", { className: "secundario chico", textContent: "Copiar texto" });
+    copiar.addEventListener("click", async () => {
+        try {
+            await navigator.clipboard.writeText(`${idea.texto}\n\n${hashtags}`);
+            copiar.textContent = "Copiado";
+        } catch {
+            copiar.textContent = "No se pudo copiar";
+        }
+        setTimeout(() => { copiar.textContent = "Copiar texto"; }, 1500);
+    });
+    return el("article", { className: "tarjeta idea" },
+        el("span", { className: "etiqueta formato", textContent: idea.formato }),
+        el("h2", { textContent: idea.titulo }),
+        el("p", { textContent: idea.texto }),
+        el("p", { className: "hashtags", textContent: hashtags }),
+        copiar);
+}
+
+$("#id-negocio").addEventListener("change", () => { pintarProductosIdeas(); generarIdeas(); });
+$("#id-producto").addEventListener("change", generarIdeas);
+$("#id-objetivo").addEventListener("change", generarIdeas);
+$("#id-generar").addEventListener("click", generarIdeas);
 
 // Si ya había una sesión abierta en esta pestaña, entra directo al panel
 const sesion = usuarioSesion();

@@ -13,10 +13,11 @@ API REST en Spring Boot para que pequeños negocios planeen sus publicaciones en
 5. [Componentes por capa](#5-componentes-por-capa)
 6. [Registro, login y contraseñas](#6-registro-login-y-contraseñas)
 7. [Análisis y recomendaciones](#7-análisis-y-recomendaciones)
-8. [Swagger](#8-swagger)
-9. [Postman](#9-postman)
-10. [Frontend](#10-frontend)
-11. [Decisiones de diseño y preguntas frecuentes](#11-decisiones-de-diseño-y-preguntas-frecuentes)
+8. [Ideas de contenido](#8-ideas-de-contenido)
+9. [Swagger](#9-swagger)
+10. [Postman](#10-postman)
+11. [Frontend](#11-frontend)
+12. [Decisiones de diseño y preguntas frecuentes](#12-decisiones-de-diseño-y-preguntas-frecuentes)
 
 ---
 
@@ -118,7 +119,7 @@ usuario (independiente)
 
 ```properties
 spring.config.import=optional:file:.env[.properties]
-spring.datasource.url=${DB_URL:jdbc:mariadb://localhost:3306/impulsa}
+spring.datasource.url=${DB_URL:jdbc:mariadb://localhost:3306/impulsa?allowPublicKeyRetrieval=true}
 spring.datasource.driver-class-name=org.mariadb.jdbc.Driver
 spring.datasource.username=${DB_USER:root}
 spring.datasource.password=${DB_PASSWORD}
@@ -129,6 +130,7 @@ spring.jpa.database-platform=org.hibernate.dialect.MySQLDialect
 
 - Las credenciales salen del `.env`, que no se sube a git.
 - El servidor usado es **MySQL 8**, pero se conecta con el **driver de MariaDB** que pide la guía. Es compatible porque MariaDB y MySQL comparten el protocolo. El dialecto se fija a mano (`MySQLDialect`) para que Hibernate no lo adivine mal.
+- `allowPublicKeyRetrieval=true` evita el error *"RSA public key is not available client side"*. MySQL 8 usa `caching_sha2_password`: mientras la contraseña está en su caché la conexión funciona, pero después de reiniciar MySQL el driver necesita pedir la clave pública del servidor para enviarla cifrada. En `localhost` es seguro.
 
 ## 5. Componentes por capa
 
@@ -196,7 +198,7 @@ El paquete `jdbc` contiene la versión "a mano" del mismo patrón, con `DriverMa
 | PUT | `/api/v1/{recurso}/{id}` | Actualizar | 200 | 400, 404 |
 | DELETE | `/api/v1/{recurso}/{id}` | Eliminar | 204 | 404, 409 (tiene dependientes) |
 
-Los recursos son `negocios`, `productos`, `publicaciones` y `metricas`. Usuarios tiene sus propias rutas (ver [sección 6](#6-registro-login-y-contraseñas)), igual que el análisis (ver [sección 7](#7-análisis-y-recomendaciones)).
+Los recursos son `negocios`, `productos`, `publicaciones` y `metricas`. Usuarios tiene sus propias rutas (ver [sección 6](#6-registro-login-y-contraseñas)), igual que el análisis (ver [sección 7](#7-análisis-y-recomendaciones)) y las ideas de contenido (ver [sección 8](#8-ideas-de-contenido)).
 
 `@PathVariable` toma el `{id}` de la URL, `@RequestBody` convierte el JSON en un DTO y `@Valid` activa las validaciones. `ResponseEntity<T>` permite elegir el código de estado. El controller es "delgado": solo traduce HTTP a llamadas al service.
 
@@ -232,6 +234,8 @@ Por qué usar DTOs en vez de devolver las entidades:
 | `MethodArgumentNotValidException` | 400 | Falla `@Valid` en un DTO |
 | `HttpMessageNotReadableException` | 400 | JSON mal formado, estado fuera del enum o fecha incorrecta |
 | `ResourceNotFoundException` | 404 | `negocioId` / `publicacionId` no existe |
+| `SolicitudInvalidaException` | 400 | Pedir ideas con un producto que no es del negocio |
+| `MissingServletRequestParameterException` | 400 | Falta un parámetro obligatorio de la URL (por ejemplo, `objetivo`) |
 | `UserNotFoundException` | 404 | Login con un email que no está registrado |
 | `InvalidCredentialsException` | 401 | Login con contraseña incorrecta |
 | `EmailAlreadyExistsException` | 409 | Registro con un email ya usado |
@@ -311,7 +315,37 @@ Del negocio (en el periodo): publicaciones publicadas sin métricas, borradores 
 
 `AnalisisServiceTest` comprueba estas reglas con un escenario conocido: un reel con buen rendimiento, un post con rendimiento bajo y un borrador sin métricas.
 
-## 8. Swagger
+## 8. Ideas de contenido
+
+Cubre el requisito RF07: generar sugerencias de contenido y textos iniciales según la información del negocio, el producto seleccionado y el objetivo de marketing. Igual que el análisis, **no usa IA**: `IdeaContenidoService` tiene plantillas fijas y reemplaza sus marcadores con datos guardados. No crea tablas; las ideas se generan en cada consulta.
+
+| Método | Ruta | Devuelve |
+|---|---|---|
+| GET | `/api/v1/objetivos` | Los cuatro objetivos de marketing, con su valor y su descripción |
+| GET | `/api/v1/negocios/{id}/ideas?objetivo=&productoId=` | Tres ideas, cada una con formato, título, texto inicial y hashtags |
+
+Los objetivos son los cuatro de la propuesta (enum `ObjetivoMarketing`): `AUMENTAR_CONSULTAS`, `PROMOCIONAR_PRODUCTOS`, `MEJORAR_INTERACCION` e `INCREMENTAR_VENTAS`. `objetivo` es obligatorio; `productoId` es opcional y, si no se envía, las ideas hablan de "nuestros productos".
+
+**Cómo se arma cada idea:**
+
+1. Cada objetivo tiene tres plantillas, cada una en un formato distinto (post, historia, reel o carrusel).
+2. Los marcadores se reemplazan así: `{negocio}` con el nombre del negocio, `{categoria}` con su categoría, `{producto}` con el nombre del producto y `{detalle}` con su descripción (o "calidad y atención personalizada" si no tiene).
+3. Los hashtags salen del nombre del negocio, la categoría y el producto, sin tildes ni espacios ("Café Central" → `#CafeCentral`), más uno fijo por objetivo (`#Escribenos`, `#Novedad`, `#Comenta`, `#Promocion`).
+
+Ejemplo: `GET /api/v1/negocios/1/ideas?objetivo=INCREMENTAR_VENTAS&productoId=2`
+
+```json
+{
+  "formato": "Post",
+  "titulo": "Oferta por tiempo limitado",
+  "texto": "Solo esta semana: Pan de queso con precio especial en Café Central (Pan artesanal relleno). Escríbenos para apartar el tuyo.",
+  "hashtags": ["#CafeCentral", "#Cafeteria", "#PanDeQueso", "#Promocion"]
+}
+```
+
+Errores: un objetivo inexistente, un objetivo que falta o un producto de otro negocio responden **400**; un negocio o producto inexistente, **404**. `IdeaContenidoServiceTest` comprueba el reemplazo de marcadores, los hashtags, las plantillas de cada objetivo y estos errores.
+
+## 9. Swagger
 
 Con la aplicación corriendo: http://localhost:8080/swagger-ui.html
 
@@ -319,18 +353,18 @@ Swagger implementa la especificación **OpenAPI 3**: genera la documentación a 
 
 | Anotación | Uso en el proyecto |
 |---|---|
-| `@Tag` | Agrupa los endpoints de cada controlador (Negocios, Productos, Publicaciones, Métricas, Usuarios, Análisis) |
+| `@Tag` | Agrupa los endpoints de cada controlador (Negocios, Productos, Publicaciones, Métricas, Usuarios, Análisis, Ideas de contenido) |
 | `@Operation` | Resumen y descripción de cada endpoint |
 | `@ApiResponses` / `@ApiResponse` | Códigos posibles de cada endpoint (200, 201, 204, 400, 401, 404, 409) |
 | `@Parameter` | Descripción de los `{id}` de la URL |
 
 `OpenApiConfig` define el título, la versión y la descripción que aparecen en la parte superior de Swagger UI.
 
-## 9. Postman
+## 10. Postman
 
 Importar `postman/Impulsa.postman_collection.json`. La variable `baseUrl` ya viene configurada como `http://localhost:8080`.
 
-Tiene 43 peticiones en el orden recomendado:
+Tiene 48 peticiones en el orden recomendado:
 
 1. **Usuarios:** registro, email repetido (409), datos inválidos (400), login correcto, contraseña incorrecta (401), usuario inexistente (404), listar y consultar.
 2. **Negocios:** CRUD y errores.
@@ -338,11 +372,12 @@ Tiene 43 peticiones en el orden recomendado:
 4. **Publicaciones:** estado `BORRADOR`, `PROGRAMADA` o `PUBLICADA`.
 5. **Métricas:** usan el `publicacionId` creado.
 6. **Análisis:** analiza la publicación creada; estadísticas (completas y por periodo), comparación por ventas, historial y los errores 400 y 404.
-7. **Eliminar:** primero muestra el 409 al borrar un negocio con dependientes, luego borra en orden métrica → publicación → producto → negocio.
+7. **Ideas de contenido:** lista los objetivos, genera ideas con y sin producto y muestra los errores 400 y 404.
+8. **Eliminar:** primero muestra el 409 al borrar un negocio con dependientes, luego borra en orden métrica → publicación → producto → negocio.
 
 Cada petición guarda en variables los ids que usan las siguientes, así que la colección se puede correr completa con el *Collection Runner*.
 
-## 10. Frontend
+## 11. Frontend
 
 HTML, CSS y JavaScript sin frameworks en `src/main/resources/static/`, servidos por el mismo Spring Boot. Se abre en http://localhost:8080.
 
@@ -351,13 +386,14 @@ Si el `index.html` se abre desde otro servidor local (el navegador integrado de 
 - Pantallas de registro y login que consumen `/api/v1/usuarios`.
 - CRUD de negocios, productos, publicaciones y métricas, con listas desplegables para elegir el negocio o la publicación relacionada.
 - Pestaña **Análisis**: se elige el negocio y, si se quiere, un periodo. Muestra indicadores, recomendaciones, rendimiento por formato, mejor publicación, comparación (con selector de criterio) e historial.
+- Pestaña **Ideas**: se eligen el negocio, el producto (opcional) y el objetivo, y muestra tres ideas con su formato, texto y hashtags, cada una con un botón para copiar el texto.
 - Botón **Analizar** en las tablas de publicaciones y métricas, que abre el análisis de esa publicación.
 - Lista de usuarios registrados (sin contraseñas).
 - Muestra los mensajes de error que devuelve el `GlobalExceptionHandler`.
 
 La API no emite tokens: el frontend solo recuerda qué usuario inició sesión (`sessionStorage`) y los endpoints de la API no están protegidos. Proteger las rutas con Spring Security y JWT es la siguiente mejora natural.
 
-## 11. Decisiones de diseño y preguntas frecuentes
+## 12. Decisiones de diseño y preguntas frecuentes
 
 - **¿Por qué inyección por constructor?** Las dependencias son obligatorias e inmutables (`final`) y es fácil probarlas.
 - **¿Qué hace `JpaRepository`?** Entrega un CRUD completo sin escribir SQL; Spring genera la implementación.

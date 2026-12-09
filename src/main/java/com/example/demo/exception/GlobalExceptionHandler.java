@@ -4,6 +4,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -45,6 +46,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(PeriodoInvalidoException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Map<String, String> handlePeriodoInvalido(PeriodoInvalidoException ex) {
+        return Map.of("error", ex.getMessage());
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Map<String, String> handleMissingParam(MissingServletRequestParameterException ex) {
+        return Map.of("error", "Falta el parámetro obligatorio '" + ex.getParameterName() + "'");
+    }
+
+    @ExceptionHandler(SolicitudInvalidaException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Map<String, String> handleSolicitudInvalida(SolicitudInvalidaException ex) {
         return Map.of("error", ex.getMessage());
     }
 

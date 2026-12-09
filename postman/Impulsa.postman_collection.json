@@ -1443,7 +1443,203 @@
       ]
     },
     {
-      "name": "7. Eliminar (en orden por las llaves foráneas)",
+      "name": "7. Ideas de contenido",
+      "item": [
+        {
+          "name": "Listar objetivos de marketing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Son los 4 objetivos\", () => pm.expect(pm.response.json().map(o => o.valor)).to.eql([\"AUMENTAR_CONSULTAS\", \"PROMOCIONAR_PRODUCTOS\", \"MEJORAR_INTERACCION\", \"INCREMENTAR_VENTAS\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/objetivos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "objetivos"
+              ]
+            },
+            "description": "Valores que acepta el parámetro objetivo de las ideas."
+          }
+        },
+        {
+          "name": "Generar ideas con producto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "const ideas = pm.response.json();",
+                  "pm.test(\"Genera 3 ideas\", () => pm.expect(ideas).to.have.lengthOf(3));",
+                  "pm.test(\"No quedan marcadores sin reemplazar\", () => ideas.forEach(i => pm.expect(i.texto).to.not.include(\"{\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/negocios/{{negocioId}}/ideas?objetivo=PROMOCIONAR_PRODUCTOS&productoId={{productoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "negocios",
+                "{{negocioId}}",
+                "ideas"
+              ],
+              "query": [
+                {
+                  "key": "objetivo",
+                  "value": "PROMOCIONAR_PRODUCTOS"
+                },
+                {
+                  "key": "productoId",
+                  "value": "{{productoId}}"
+                }
+              ]
+            },
+            "description": "Tres ideas (formato, título, texto y hashtags) armadas con plantillas, sin IA."
+          }
+        },
+        {
+          "name": "Generar ideas sin producto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Habla de los productos en general\", () => pm.expect(pm.response.json()[0].texto).to.include(\"nuestros productos\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/negocios/{{negocioId}}/ideas?objetivo=INCREMENTAR_VENTAS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "negocios",
+                "{{negocioId}}",
+                "ideas"
+              ],
+              "query": [
+                {
+                  "key": "objetivo",
+                  "value": "INCREMENTAR_VENTAS"
+                }
+              ]
+            },
+            "description": "Sin productoId las ideas se refieren a todos los productos del negocio."
+          }
+        },
+        {
+          "name": "Objetivo inválido (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/negocios/{{negocioId}}/ideas?objetivo=VENDER",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "negocios",
+                "{{negocioId}}",
+                "ideas"
+              ],
+              "query": [
+                {
+                  "key": "objetivo",
+                  "value": "VENDER"
+                }
+              ]
+            },
+            "description": "El objetivo debe ser uno de los 4 del enum ObjetivoMarketing."
+          }
+        },
+        {
+          "name": "Negocio inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/negocios/999999/ideas?objetivo=INCREMENTAR_VENTAS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "negocios",
+                "999999",
+                "ideas"
+              ],
+              "query": [
+                {
+                  "key": "objetivo",
+                  "value": "INCREMENTAR_VENTAS"
+                }
+              ]
+            },
+            "description": "El negocio no existe."
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Eliminar (en orden por las llaves foráneas)",
       "item": [
         {
           "name": "Eliminar negocio con dependientes (409)",
