@@ -944,13 +944,14 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fechaPrevista\": \"2026-12-15\",\n  \"formato\": \"Reel\",\n  \"objetivo\": \"PROMOCIONAR_PRODUCTOS\",\n  \"estado\": \"PUBLICADA\",\n  \"negocioId\": {{negocioId}}\n}",
+              "raw": "{\n  \"fechaPrevista\": \"2026-12-05\",\n  \"formato\": \"Reel\",\n  \"objetivo\": \"PROMOCIONAR_PRODUCTOS\",\n  \"estado\": \"PUBLICADA\",\n  \"negocioId\": {{negocioId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Una publicación PUBLICADA debe tener fecha de hoy o pasada; solo las publicadas aceptan métricas."
           }
         },
         {

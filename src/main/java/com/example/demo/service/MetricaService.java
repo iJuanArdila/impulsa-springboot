@@ -2,8 +2,11 @@ package com.example.demo.service;
 
 import com.example.demo.dto.MetricaRequestDTO;
 import com.example.demo.dto.MetricaResponseDTO;
+import com.example.demo.entity.EstadoPublicacion;
 import com.example.demo.entity.Metrica;
+import com.example.demo.entity.Publicacion;
 import com.example.demo.exception.ResourceNotFoundException;
+import com.example.demo.exception.SolicitudInvalidaException;
 import com.example.demo.repository.MetricaRepository;
 import com.example.demo.repository.PublicacionRepository;
 import lombok.RequiredArgsConstructor;
@@ -60,8 +63,14 @@ public class MetricaService {
         metrica.setInteracciones(dto.interacciones());
         metrica.setMensajesRecibidos(dto.mensajesRecibidos());
         metrica.setVentas(dto.ventas());
-        metrica.setPublicacion(publicacionRepository.findByIdAndNegocioUsuarioId(dto.publicacionId(), usuarioId)
-                .orElseThrow(() -> new ResourceNotFoundException("Publicacion", dto.publicacionId())));
+        Publicacion publicacion = publicacionRepository.findByIdAndNegocioUsuarioId(dto.publicacionId(), usuarioId)
+                .orElseThrow(() -> new ResourceNotFoundException("Publicacion", dto.publicacionId()));
+        // Un video o post que todavía no se ha subido no puede tener alcance, interacciones ni ventas
+        if (publicacion.getEstado() != EstadoPublicacion.PUBLICADA) {
+            throw new SolicitudInvalidaException("Solo se pueden registrar métricas de publicaciones PUBLICADAS; "
+                    + "la publicación " + publicacion.getId() + " está " + publicacion.getEstado());
+        }
+        metrica.setPublicacion(publicacion);
     }
 
     private MetricaResponseDTO toResponse(Metrica m) {

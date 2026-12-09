@@ -9,6 +9,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -42,6 +43,13 @@ class ApiHttpTest {
                 .header("Content-Type", "application/json")
                 .header("X-Usuario-Id", usuarioId)
                 .POST(HttpRequest.BodyPublishers.ofString(json)).build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> put(String path, String json, String usuarioId) throws Exception {
+        return http.send(HttpRequest.newBuilder(uri(path))
+                .header("Content-Type", "application/json")
+                .header("X-Usuario-Id", usuarioId)
+                .PUT(HttpRequest.BodyPublishers.ofString(json)).build(), HttpResponse.BodyHandlers.ofString());
     }
 
     // Registra un usuario y devuelve su id (sacado del JSON de respuesta)
@@ -125,5 +133,29 @@ class ApiHttpTest {
         // Sin sesión, o con un usuario que no existe, responde 401
         assertEquals(401, get("/api/v1/negocios").statusCode());
         assertEquals(401, post("/api/v1/negocios", "{\"nombre\":\"X\",\"categoria\":\"Y\"}", "999999").statusCode());
+    }
+
+    @Test
+    void soloLasPublicacionesYaSubidasAceptanMetricas() throws Exception {
+        String usuario = registrar("ciclo@http.com");
+        String negocio = idDe(post("/api/v1/negocios", "{\"nombre\":\"Tienda\",\"categoria\":\"Ropa\"}", usuario).body());
+        String hoy = LocalDate.now().toString();
+        String manana = LocalDate.now().plusDays(1).toString();
+        String programada = "{\"fechaPrevista\":\"" + manana + "\",\"formato\":\"Reel\",\"objetivo\":\"INCREMENTAR_VENTAS\","
+                + "\"estado\":\"PROGRAMADA\",\"negocioId\":" + negocio + "}";
+        String publicacion = idDe(post("/api/v1/publicaciones", programada, usuario).body());
+        String metrica = "{\"alcance\":100,\"interacciones\":5,\"mensajesRecibidos\":2,\"ventas\":1,\"publicacionId\":" + publicacion + "}";
+
+        // Un video que aún no se ha subido no puede tener métricas
+        assertEquals(400, post("/api/v1/metricas", metrica, usuario).statusCode());
+        // Tampoco puede marcarse como publicado con fecha futura
+        assertEquals(400, put("/api/v1/publicaciones/" + publicacion, programada.replace("PROGRAMADA", "PUBLICADA"), usuario).statusCode());
+
+        // Ya subido hoy: ahora sí acepta métricas
+        String publicada = programada.replace("PROGRAMADA", "PUBLICADA").replace(manana, hoy);
+        assertEquals(200, put("/api/v1/publicaciones/" + publicacion, publicada, usuario).statusCode());
+        assertEquals(201, post("/api/v1/metricas", metrica, usuario).statusCode());
+        // Y con métricas ya no puede volver a programada
+        assertEquals(400, put("/api/v1/publicaciones/" + publicacion, programada, usuario).statusCode());
     }
 }

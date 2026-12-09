@@ -229,3 +229,7 @@ dialog form { margin-top: 16px; align-items: flex-end; }
     .calendario .dia { min-height: 64px; padding: 2px; }
     .calendario .evento { padding: 2px 3px; font-size: 0.7rem; }
 }
+
+/* Texto de ayuda bajo las pestañas de un formulario */
+.ayuda { margin: 0; color: var(--suave); font-size: 0.85rem; }
+form .pestanas { margin-bottom: 0; }

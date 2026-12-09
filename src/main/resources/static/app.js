@@ -39,6 +39,23 @@ const RECURSOS = {
         titulo: "Publicaciones",
         singular: "publicación",
         publicacionDe: fila => fila.id, // habilita el botón "Analizar"
+        // Dos formularios: contenido por subir (programar) y contenido que ya está en redes (registrar)
+        modos: {
+            programar: {
+                pestana: "Programar",
+                titulo: "Programar publicación",
+                ayuda: "Para contenido que todavía no se ha subido. La fecha debe ser hoy o una fecha futura.",
+                fecha: "min",
+                estados: ["PROGRAMADA", "BORRADOR"],
+            },
+            existente: {
+                pestana: "Ya publicada",
+                titulo: "Registrar publicación ya subida",
+                ayuda: "Para contenido que ya está en redes. Después podrás registrar sus métricas.",
+                fecha: "max",
+                estados: ["PUBLICADA"],
+            },
+        },
         campos: [
             { nombre: "fechaPrevista", etiqueta: "Fecha prevista", tipo: "date", requerido: true },
             { nombre: "formato", etiqueta: "Formato (post, reel, historia…)", requerido: true },
@@ -57,8 +74,11 @@ const RECURSOS = {
             { nombre: "mensajesRecibidos", etiqueta: "Mensajes recibidos", tipo: "number", requerido: true },
             { nombre: "ventas", etiqueta: "Ventas", tipo: "number", requerido: true },
             {
-                nombre: "publicacionId", etiqueta: "Publicación", requerido: true, ref: "publicaciones",
+                nombre: "publicacionId", etiqueta: "Publicación (solo las ya publicadas)", requerido: true, ref: "publicaciones",
                 texto: p => `#${p.id} · ${p.fechaPrevista} · ${p.formato}`,
+                // Un video que aún no se ha subido no puede tener alcance, interacciones ni ventas
+                filtro: p => p.estado === "PUBLICADA",
+                sinOpciones: "Aún no hay publicaciones publicadas. Regístrala en Publicaciones → Ya publicada, o marca una programada como publicada.",
             },
         ],
     },
@@ -75,6 +95,7 @@ const RECURSOS = {
 
 let recursoActual = "negocios";
 let editandoId = null;
+let modoActual = "programar"; // formulario activo en recursos con "modos" (publicaciones)
 let cacheRefs = {}; // listas de negocios/publicaciones para mostrar nombres en vez de ids
 
 // ---------- Utilidades ----------
@@ -216,6 +237,7 @@ function marcarMenu(clave) {
 async function abrirRecurso(clave) {
     recursoActual = clave;
     editandoId = null;
+    modoActual = "programar";
     mostrarVista("#vista-crud");
     marcarMenu(clave);
     mostrar("#mensaje-recurso", "");
@@ -239,6 +261,9 @@ function pintarFormulario(valores = {}) {
         ? "Usuarios registrados"
         : (editandoId ? `Editar ${r.singular} #${editandoId}` : `Nuevo ${r.singular}`);
 
+    const modo = r.modos?.[modoActual];
+    if (modo && !editandoId) $("#titulo-form").textContent = modo.titulo;
+
     if (r.soloLectura) {
         form.replaceChildren(el("p", {
             className: "vacio",
@@ -247,12 +272,17 @@ function pintarFormulario(valores = {}) {
         return;
     }
 
+    const avisos = [];
     const campos = r.campos.map(c => {
         let control;
         if (c.ref || c.opciones) {
             const opciones = c.ref
-                ? (cacheRefs[c.ref] || []).map(item => el("option", { value: item.id, textContent: c.texto(item) }))
-                : c.opciones.map(opcion).map(o => el("option", { value: o.valor, textContent: o.texto }));
+                ? (cacheRefs[c.ref] || []).filter(c.filtro || (() => true))
+                    .map(item => el("option", { value: item.id, textContent: c.texto(item) }))
+                : c.opciones.map(opcion)
+                    .filter(o => !(modo && c.nombre === "estado") || modo.estados.includes(o.valor))
+                    .map(o => el("option", { value: o.valor, textContent: o.texto }));
+            if (opciones.length === 0 && c.sinOpciones) avisos.push(c.sinOpciones);
             control = el("select", {}, el("option", { value: "", textContent: "Selecciona…" }), ...opciones);
         } else if (c.tipo === "textarea") {
             control = el("textarea", { rows: 3 });
@@ -263,6 +293,9 @@ function pintarFormulario(valores = {}) {
         control.name = c.nombre;
         control.required = !!c.requerido;
         control.value = valores[c.nombre] ?? "";
+        // En cada modo la fecha queda limitada: futura para programar, pasada para lo ya subido
+        if (modo && c.tipo === "date") control[modo.fecha] = fechaISO(new Date());
+        if (modo && c.nombre === "estado" && !control.value) control.value = modo.estados[0];
         return el("label", { textContent: c.etiqueta }, control);
     });
 
@@ -273,7 +306,22 @@ function pintarFormulario(valores = {}) {
         cancelar.addEventListener("click", () => { editandoId = null; pintarFormulario(); });
         acciones.append(cancelar);
     }
-    form.replaceChildren(...campos, acciones);
+    const encabezado = [];
+    if (modo) {
+        const pestanas = el("div", { className: "pestanas" }, ...Object.entries(r.modos).map(([clave, m]) => {
+            const b = el("button", { type: "button", className: "pestana" + (clave === modoActual ? " activa" : ""), textContent: m.pestana });
+            b.addEventListener("click", () => {
+                const actuales = leerFormulario();
+                modoActual = clave;
+                // Al cambiar de pestaña el estado se elige de nuevo; el resto de datos se conserva
+                pintarFormulario({ ...actuales, estado: null });
+            });
+            return b;
+        }));
+        encabezado.push(pestanas, el("p", { className: "ayuda", textContent: modo.ayuda }));
+    }
+    const mensajes = avisos.map(a => el("p", { className: "mensaje error", textContent: a }));
+    form.replaceChildren(...encabezado, ...mensajes, ...campos, acciones);
 }
 
 // Convierte el formulario al JSON que espera el RequestDTO (números como números, vacíos como null)
@@ -338,12 +386,18 @@ async function pintarTabla() {
             const editar = el("button", { className: "secundario chico", textContent: "Editar" });
             editar.addEventListener("click", () => {
                 editandoId = fila.id;
+                if (r.modos) modoActual = fila.estado === "PUBLICADA" ? "existente" : "programar";
                 pintarFormulario(fila);
                 mostrar("#mensaje-recurso", "");
             });
             const borrar = el("button", { className: "peligro chico", textContent: "Eliminar" });
             borrar.addEventListener("click", () => eliminar(fila.id));
             const acciones = el("td", { className: "acciones" });
+            if (r.modos && fila.estado !== "PUBLICADA") {
+                const publicar = el("button", { className: "chico", textContent: "Marcar publicada" });
+                publicar.addEventListener("click", () => marcarPublicada(fila));
+                acciones.append(publicar);
+            }
             if (r.publicacionDe) {
                 const analizar = el("button", { className: "chico", textContent: "Analizar" });
                 analizar.addEventListener("click", () => verAnalisisPublicacion(r.publicacionDe(fila)));
@@ -370,6 +424,20 @@ function textoCelda(campo, valor) {
         return item ? campo.texto(item) : `#${valor}`;
     }
     return valor;
+}
+
+// Cuando el contenido programado ya se subió: pasa a PUBLICADA (con fecha de hoy si estaba en el futuro)
+async function marcarPublicada(fila) {
+    const hoy = fechaISO(new Date());
+    const datos = { ...fila, estado: "PUBLICADA", fechaPrevista: fila.fechaPrevista > hoy ? hoy : fila.fechaPrevista };
+    delete datos.id;
+    try {
+        await api(`/publicaciones/${fila.id}`, { method: "PUT", body: JSON.stringify(datos) });
+        mostrar("#mensaje-recurso", `Publicación #${fila.id} marcada como publicada. Ya puedes registrar sus métricas.`, "ok");
+        await pintarTabla();
+    } catch (err) {
+        mostrar("#mensaje-recurso", err.message, "error");
+    }
 }
 
 async function eliminar(id) {

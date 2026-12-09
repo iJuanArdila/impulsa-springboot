@@ -14,4 +14,6 @@ public interface MetricaRepository extends JpaRepository<Metrica, Long> {
     List<Metrica> findByPublicacionNegocioUsuarioId(Long usuarioId);
 
     Optional<Metrica> findByIdAndPublicacionNegocioUsuarioId(Long id, Long usuarioId);
+
+    boolean existsByPublicacionId(Long publicacionId);
 }
