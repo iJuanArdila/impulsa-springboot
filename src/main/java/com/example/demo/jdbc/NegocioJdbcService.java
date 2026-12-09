@@ -14,11 +14,16 @@ public class NegocioJdbcService {
                 .orElseThrow(() -> new ResourceNotFoundException("Negocio", id));
     }
 
-    public NegocioResponseDTO crear(NegocioRequestDTO dto) throws SQLException {
+    public NegocioResponseDTO crear(NegocioRequestDTO dto, long usuarioId) throws SQLException {
         if (isBlank(dto.nombre()) || isBlank(dto.categoria())) {
             throw new IllegalArgumentException("El nombre y la categoría son obligatorios");
         }
-        return buscarPorId(repository.save(dto));
+        return buscarPorId(repository.save(dto, usuarioId));
+    }
+
+    public long primerUsuarioId() throws SQLException {
+        return repository.primerUsuarioId()
+                .orElseThrow(() -> new IllegalArgumentException("Primero registra un usuario: cada negocio necesita un dueño"));
     }
 
     private static boolean isBlank(String s) {

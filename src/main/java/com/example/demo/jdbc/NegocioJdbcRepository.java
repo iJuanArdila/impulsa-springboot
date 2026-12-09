@@ -31,19 +31,32 @@ public class NegocioJdbcRepository {
         }
     }
 
-    public long save(NegocioRequestDTO dto) throws SQLException {
-        String sql = "INSERT INTO negocio (nombre, categoria, descripcion, datos_contacto) VALUES (?, ?, ?, ?)";
+    // Desde que cada negocio tiene dueño, usuario_id es obligatorio (llave foránea a usuario)
+    public long save(NegocioRequestDTO dto, long usuarioId) throws SQLException {
+        String sql = "INSERT INTO negocio (nombre, categoria, descripcion, datos_contacto, usuario_id) VALUES (?, ?, ?, ?, ?)";
         try (Connection connection = DatabaseConfig.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             statement.setString(1, dto.nombre());
             statement.setString(2, dto.categoria());
             statement.setString(3, dto.descripcion());
             statement.setString(4, dto.datosContacto());
+            statement.setLong(5, usuarioId);
             statement.executeUpdate();
             try (ResultSet keys = statement.getGeneratedKeys()) {
                 keys.next();
                 return keys.getLong(1);
             }
+        }
+    }
+
+    // Id del primer usuario registrado, para que Main tenga un dueño válido
+    public Optional<Long> primerUsuarioId() throws SQLException {
+        try (Connection connection = DatabaseConfig.getConnection();
+             PreparedStatement statement = connection.prepareStatement("SELECT MIN(id) FROM usuario");
+             ResultSet rs = statement.executeQuery()) {
+            rs.next();
+            long id = rs.getLong(1);
+            return rs.wasNull() ? Optional.empty() : Optional.of(id);
         }
     }
 }

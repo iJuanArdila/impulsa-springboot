@@ -10,7 +10,8 @@ public class Main {
         NegocioJdbcService service = new NegocioJdbcService();
         try {
             NegocioResponseDTO negocio = service.crear(
-                    new NegocioRequestDTO("Café Central", "Cafetería", "Café de especialidad", "3001234567"));
+                    new NegocioRequestDTO("Café Central", "Cafetería", "Café de especialidad", "3001234567"),
+                    service.primerUsuarioId());
             System.out.println("Negocio creado: " + negocio);
         } catch (SQLException e) {
             e.printStackTrace();
