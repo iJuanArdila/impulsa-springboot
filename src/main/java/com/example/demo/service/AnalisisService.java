@@ -7,6 +7,7 @@ import com.example.demo.dto.RendimientoFormatoDTO;
 import com.example.demo.entity.EstadoPublicacion;
 import com.example.demo.entity.Metrica;
 import com.example.demo.entity.Negocio;
+import com.example.demo.entity.ObjetivoMarketing;
 import com.example.demo.entity.Publicacion;
 import com.example.demo.exception.PeriodoInvalidoException;
 import com.example.demo.exception.ResourceNotFoundException;
@@ -157,7 +158,7 @@ public class AnalisisService {
     private AnalisisPublicacionDTO analizar(Datos d, List<Datos> contexto) {
         Publicacion p = d.publicacion();
         Metrica m = d.ultima();
-        return new AnalisisPublicacionDTO(p.getId(), p.getFechaPrevista(), p.getFormato(), p.getObjetivo(),
+        return new AnalisisPublicacionDTO(p.getId(), p.getFechaPrevista(), p.getFormato(), p.getObjetivo().getDescripcion(),
                 p.getEstado(), d.mediciones(),
                 m == null ? null : m.getAlcance(),
                 m == null ? null : m.getInteracciones(),
@@ -213,8 +214,7 @@ public class AnalisisService {
             }
         }
 
-        String objetivo = p.getObjetivo().toLowerCase(ES);
-        if ((objetivo.contains("venta") || objetivo.contains("vender")) && m.getVentas() == 0) {
+        if (p.getObjetivo() == ObjetivoMarketing.INCREMENTAR_VENTAS && m.getVentas() == 0) {
             recs.add("El objetivo era vender y no hubo ventas: muestra el producto, el precio y cómo comprarlo.");
         }
 

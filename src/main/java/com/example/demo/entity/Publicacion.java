@@ -24,8 +24,9 @@ public class Publicacion {
     @Column(nullable = false)
     private String formato;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private String objetivo;
+    private ObjetivoMarketing objetivo;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

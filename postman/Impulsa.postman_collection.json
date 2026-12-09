@@ -801,7 +801,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fechaPrevista\": \"2026-12-15\",\n  \"formato\": \"Reel\",\n  \"objetivo\": \"Dar a conocer el nuevo menú\",\n  \"estado\": \"PROGRAMADA\",\n  \"negocioId\": {{negocioId}}\n}",
+              "raw": "{\n  \"fechaPrevista\": \"2026-12-15\",\n  \"formato\": \"Reel\",\n  \"objetivo\": \"PROMOCIONAR_PRODUCTOS\",\n  \"estado\": \"PROGRAMADA\",\n  \"negocioId\": {{negocioId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -904,7 +904,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fechaPrevista\": \"2026-12-15\",\n  \"formato\": \"Reel\",\n  \"objetivo\": \"Dar a conocer el nuevo menú\",\n  \"estado\": \"PUBLICADA\",\n  \"negocioId\": {{negocioId}}\n}",
+              "raw": "{\n  \"fechaPrevista\": \"2026-12-15\",\n  \"formato\": \"Reel\",\n  \"objetivo\": \"PROMOCIONAR_PRODUCTOS\",\n  \"estado\": \"PUBLICADA\",\n  \"negocioId\": {{negocioId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -947,7 +947,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fechaPrevista\": \"2026-12-15\",\n  \"formato\": \"Reel\",\n  \"objetivo\": \"Dar a conocer el nuevo menú\",\n  \"estado\": \"CUALQUIERA\",\n  \"negocioId\": {{negocioId}}\n}",
+              "raw": "{\n  \"fechaPrevista\": \"2026-12-15\",\n  \"formato\": \"Reel\",\n  \"objetivo\": \"PROMOCIONAR_PRODUCTOS\",\n  \"estado\": \"CUALQUIERA\",\n  \"negocioId\": {{negocioId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"

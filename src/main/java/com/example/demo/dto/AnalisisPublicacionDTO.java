@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 // Resultado del análisis de una publicación. Los valores de métricas y tasas son null si aún no tiene métricas.
+// objetivo lleva la descripción legible del objetivo de marketing (p. ej. "Incrementar las ventas").
 public record AnalisisPublicacionDTO(
         Long publicacionId,
         LocalDate fechaPrevista,

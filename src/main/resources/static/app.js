@@ -4,8 +4,17 @@
 const BACKEND = location.port === "8080" ? "" : "http://localhost:8080";
 const API = BACKEND + "/api/v1";
 
+// Los 4 objetivos de marketing (RF04), iguales al enum ObjetivoMarketing del backend
+const OBJETIVOS = [
+    { valor: "AUMENTAR_CONSULTAS", texto: "Aumentar las consultas" },
+    { valor: "PROMOCIONAR_PRODUCTOS", texto: "Promocionar productos" },
+    { valor: "MEJORAR_INTERACCION", texto: "Mejorar la interacción" },
+    { valor: "INCREMENTAR_VENTAS", texto: "Incrementar las ventas" },
+];
+
 // Definición de cada recurso: ruta de la API, campos del formulario y columnas de la tabla.
 // Los campos con "ref" se llenan con una lista desplegable traída de otro recurso (llave foránea).
+// "opciones" es una lista fija: textos sueltos o { valor, texto } cuando lo que se muestra difiere de lo que se envía.
 const RECURSOS = {
     negocios: {
         titulo: "Negocios",
@@ -33,7 +42,7 @@ const RECURSOS = {
         campos: [
             { nombre: "fechaPrevista", etiqueta: "Fecha prevista", tipo: "date", requerido: true },
             { nombre: "formato", etiqueta: "Formato (post, reel, historia…)", requerido: true },
-            { nombre: "objetivo", etiqueta: "Objetivo", requerido: true },
+            { nombre: "objetivo", etiqueta: "Objetivo", requerido: true, opciones: OBJETIVOS },
             { nombre: "estado", etiqueta: "Estado", requerido: true, opciones: ["BORRADOR", "PROGRAMADA", "PUBLICADA"] },
             { nombre: "negocioId", etiqueta: "Negocio", requerido: true, ref: "negocios", texto: n => n.nombre },
         ],
@@ -233,7 +242,7 @@ function pintarFormulario(valores = {}) {
         if (c.ref || c.opciones) {
             const opciones = c.ref
                 ? (cacheRefs[c.ref] || []).map(item => el("option", { value: item.id, textContent: c.texto(item) }))
-                : c.opciones.map(o => el("option", { value: o, textContent: o }));
+                : c.opciones.map(opcion).map(o => el("option", { value: o.valor, textContent: o.texto }));
             control = el("select", {}, el("option", { value: "", textContent: "Selecciona…" }), ...opciones);
         } else if (c.tipo === "textarea") {
             control = el("textarea", { rows: 3 });
@@ -339,9 +348,13 @@ async function pintarTabla() {
     tabla.replaceChildren(el("thead", {}, encabezado), el("tbody", {}, ...cuerpo));
 }
 
-// En las llaves foráneas muestra el nombre del negocio/publicación en lugar del id
+const opcion = o => (typeof o === "string" ? { valor: o, texto: o } : o);
+
+// En las llaves foráneas muestra el nombre del negocio/publicación en lugar del id,
+// y en las opciones fijas el texto legible (p. ej. "Incrementar las ventas" en vez de INCREMENTAR_VENTAS)
 function textoCelda(campo, valor) {
     if (valor == null) return "";
+    if (campo.opciones) return campo.opciones.map(opcion).find(o => o.valor === valor)?.texto ?? valor;
     if (campo.ref) {
         const item = (cacheRefs[campo.ref] || []).find(x => x.id === valor);
         return item ? campo.texto(item) : `#${valor}`;

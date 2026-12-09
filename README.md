@@ -111,7 +111,8 @@ usuario (independiente)
 
 - **Llaves foráneas con nombre** (`fk_producto_negocio`, `fk_publicacion_negocio`, `fk_metrica_publicacion`): no puede existir un producto sin negocio, ni borrarse un negocio que todavía tenga productos o publicaciones (la API responde **409**).
 - **`CHECK (... >= 0)`** en las métricas: la base de datos rechaza valores negativos aunque alguien se salte la API.
-- **`ENUM('BORRADOR','PROGRAMADA','PUBLICADA')`** en el estado de la publicación.
+- **`ENUM('BORRADOR','PROGRAMADA','PUBLICADA')`** en el estado de la publicación y **`ENUM`** con los 4 objetivos de marketing en su objetivo (RF04).
+- **Migraciones:** `schema.sql` crea la base desde cero. Si la base se creó antes de un cambio, se aplica el script correspondiente de `src/main/resources/migraciones/` (por ejemplo, `01_objetivos_fijos.sql` convierte los objetivos de texto libre al objetivo más parecido).
 - **`email UNIQUE`** en usuario.
 - **Columnas en snake_case** (`datos_contacto`, `negocio_id`): es la convención con la que Hibernate convierte los atributos camelCase (`datosContacto`), así que no hace falta `@Column(name = ...)`.
 
@@ -143,7 +144,7 @@ Una entidad es una clase Java que representa una tabla: cada objeto es una fila 
 | `@Entity` / `@Table(name = "producto")` | La clase es una tabla y este es su nombre |
 | `@Id` + `@GeneratedValue(strategy = IDENTITY)` | Llave primaria autoincremental |
 | `@Column(nullable = false)` | Columna obligatoria (`NOT NULL`) |
-| `@Enumerated(EnumType.STRING)` | Guarda el enum como texto (`"BORRADOR"`), no como número; es legible y no se rompe si se reordena el enum |
+| `@Enumerated(EnumType.STRING)` | Guarda el enum como texto (`"BORRADOR"`, `"INCREMENTAR_VENTAS"`), no como número; es legible y no se rompe si se reordena el enum |
 | `@ManyToOne(fetch = LAZY, optional = false)` + `@JoinColumn(name = "negocio_id")` | Muchos productos pertenecen a un negocio; crea la llave foránea `negocio_id` |
 
 `FetchType.LAZY` hace que el negocio solo se cargue de la base de datos cuando realmente se usa. Lombok (`@Getter`, `@Setter`, `@NoArgsConstructor`) genera el código repetitivo; JPA exige el constructor vacío.
@@ -307,7 +308,7 @@ Por publicación:
 | 0 mensajes | Agregar un llamado a la acción claro (por ejemplo, el WhatsApp) |
 | Conversión < 10 % | Responder más rápido e incluir precio y medios de pago |
 | Conversión ≥ 30 % | Conseguir más alcance (pauta o colaboraciones) |
-| El objetivo menciona ventas y hubo 0 ventas | Mostrar producto, precio y cómo comprar |
+| El objetivo es `INCREMENTAR_VENTAS` y hubo 0 ventas | Mostrar producto, precio y cómo comprar |
 | Alcance menor a la mitad del promedio del negocio | Probar otro día u hora |
 | Interacción 20 % por encima del promedio del negocio | Usarla como referencia |
 
@@ -324,7 +325,7 @@ Cubre el requisito RF07: generar sugerencias de contenido y textos iniciales seg
 | GET | `/api/v1/objetivos` | Los cuatro objetivos de marketing, con su valor y su descripción |
 | GET | `/api/v1/negocios/{id}/ideas?objetivo=&productoId=` | Tres ideas, cada una con formato, título, texto inicial y hashtags |
 
-Los objetivos son los cuatro de la propuesta (enum `ObjetivoMarketing`): `AUMENTAR_CONSULTAS`, `PROMOCIONAR_PRODUCTOS`, `MEJORAR_INTERACCION` e `INCREMENTAR_VENTAS`. `objetivo` es obligatorio; `productoId` es opcional y, si no se envía, las ideas hablan de "nuestros productos".
+Los objetivos son los cuatro de la propuesta (RF04, enum `ObjetivoMarketing`): `AUMENTAR_CONSULTAS`, `PROMOCIONAR_PRODUCTOS`, `MEJORAR_INTERACCION` e `INCREMENTAR_VENTAS`. Es el mismo enum que usa el campo `objetivo` de cada publicación. `objetivo` es obligatorio; `productoId` es opcional y, si no se envía, las ideas hablan de "nuestros productos".
 
 **Cómo se arma cada idea:**
 
@@ -369,7 +370,7 @@ Tiene 48 peticiones en el orden recomendado:
 1. **Usuarios:** registro, email repetido (409), datos inválidos (400), login correcto, contraseña incorrecta (401), usuario inexistente (404), listar y consultar.
 2. **Negocios:** CRUD y errores.
 3. **Productos:** usan el `negocioId` creado.
-4. **Publicaciones:** estado `BORRADOR`, `PROGRAMADA` o `PUBLICADA`.
+4. **Publicaciones:** estado `BORRADOR`, `PROGRAMADA` o `PUBLICADA`, y uno de los 4 objetivos de marketing.
 5. **Métricas:** usan el `publicacionId` creado.
 6. **Análisis:** analiza la publicación creada; estadísticas (completas y por periodo), comparación por ventas, historial y los errores 400 y 404.
 7. **Ideas de contenido:** lista los objetivos, genera ideas con y sin producto y muestra los errores 400 y 404.
@@ -384,7 +385,7 @@ HTML, CSS y JavaScript sin frameworks en `src/main/resources/static/`, servidos 
 Si el `index.html` se abre desde otro servidor local (el navegador integrado de IntelliJ en `:63342`, Live Server en `:5500`…), el frontend apunta igual al backend en `localhost:8080`; `CorsConfig` permite esas peticiones desde cualquier puerto de `localhost`. El backend tiene que estar corriendo.
 
 - Pantallas de registro y login que consumen `/api/v1/usuarios`.
-- CRUD de negocios, productos, publicaciones y métricas, con listas desplegables para elegir el negocio o la publicación relacionada.
+- CRUD de negocios, productos, publicaciones y métricas, con listas desplegables para elegir el negocio o la publicación relacionada, el estado y el objetivo de marketing.
 - Pestaña **Análisis**: se elige el negocio y, si se quiere, un periodo. Muestra indicadores, recomendaciones, rendimiento por formato, mejor publicación, comparación (con selector de criterio) e historial.
 - Pestaña **Ideas**: se eligen el negocio, el producto (opcional) y el objetivo, y muestra tres ideas con su formato, texto y hashtags, cada una con un botón para copiar el texto.
 - Botón **Analizar** en las tablas de publicaciones y métricas, que abre el análisis de esa publicación.

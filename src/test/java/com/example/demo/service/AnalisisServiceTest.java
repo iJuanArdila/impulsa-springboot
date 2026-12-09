@@ -46,9 +46,9 @@ class AnalisisServiceTest {
         negocio.setCategoria("Cafetería");
         negocio = negocioRepository.save(negocio);
 
-        reel = publicacion("2026-11-02", "Reel", "Dar a conocer el menú", EstadoPublicacion.PUBLICADA);
-        post = publicacion("2026-11-04", "Post", "Aumentar las ventas", EstadoPublicacion.PUBLICADA);
-        borrador = publicacion("2026-11-20", "Historia", "Promocionar postres", EstadoPublicacion.BORRADOR);
+        reel = publicacion("2026-11-02", "Reel", ObjetivoMarketing.PROMOCIONAR_PRODUCTOS, EstadoPublicacion.PUBLICADA);
+        post = publicacion("2026-11-04", "Post", ObjetivoMarketing.INCREMENTAR_VENTAS, EstadoPublicacion.PUBLICADA);
+        borrador = publicacion("2026-11-20", "Historia", ObjetivoMarketing.PROMOCIONAR_PRODUCTOS, EstadoPublicacion.BORRADOR);
 
         metrica(reel, 500, 10, 5, 1);    // primera medición (más antigua)
         metrica(reel, 1000, 50, 20, 8);  // medición más reciente: 5% interacción, 40% conversión
@@ -137,7 +137,7 @@ class AnalisisServiceTest {
                 historial.stream().map(AnalisisPublicacionDTO::publicacionId).toList());
     }
 
-    private Publicacion publicacion(String fecha, String formato, String objetivo, EstadoPublicacion estado) {
+    private Publicacion publicacion(String fecha, String formato, ObjetivoMarketing objetivo, EstadoPublicacion estado) {
         Publicacion p = new Publicacion();
         p.setFechaPrevista(LocalDate.parse(fecha));
         p.setFormato(formato);
